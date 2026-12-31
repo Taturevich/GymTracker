@@ -1,6 +1,7 @@
+import { Strength } from "./Strength";
 import { Tip, Help } from "./Tip";
 import { useEffect, useRef, useState } from "react";
-import { X, Check, Trash2, ExternalLink } from "lucide-react";
+import { X, Check, Trash2 } from "lucide-react";
 import { profileKey, type Unit } from "./data";
 import { fmt, dateLabel, Spark } from "./Chart";
 import { day } from "./stats";
@@ -25,41 +26,6 @@ export function loadProfile(): Profile {
     return empty;
   }
 }
-function Reference({
-  label,
-  value,
-  baseline,
-  unit,
-  source,
-  url,
-}: {
-  label: string;
-  value: number;
-  baseline: number;
-  unit: string;
-  source: string;
-  url: string;
-}) {
-  const delta = value - baseline;
-  return (
-    <div className="reference">
-      <div>
-        <b>
-          {label} · {fmt(baseline)} {unit}
-        </b>
-        <a href={url} target="_blank" rel="noopener noreferrer">
-          {source} <ExternalLink size={13} />
-        </a>
-      </div>
-      {value > 0 && (
-        <strong>
-          {delta > 0 ? "+" : ""}
-          {fmt(delta)} {unit}
-        </strong>
-      )}
-    </div>
-  );
-}
 type Props = {
   profile: Profile;
   unit: Unit;
@@ -77,7 +43,7 @@ export function ProfileSettings({ profile, unit, close, save }: Props) {
   useEffect(() => {
     ref.current?.showModal();
   }, []);
-  const adult = p.age >= 18;
+
   const history = Object.entries(p.history).sort(([a], [b]) =>
     b.localeCompare(a),
   );
@@ -218,41 +184,7 @@ export function ProfileSettings({ profile, unit, close, save }: Props) {
             </Tip>
           </details>
         )}
-        <div className="sectionTitle">
-          <h3>Global comparison</h3>
-          <Help
-            label="Compare measurements"
-            tip="Your value minus the reference. Adult height and weight only."
-          />
-        </div>
-        {adult && p.sex && (
-          <Reference
-            label="Mean height"
-            value={p.height}
-            baseline={p.sex === "male" ? 171 : 159}
-            unit="cm"
-            source={(p.sex === "male" ? "Men" : "Women") + " born in 1996"}
-            url="https://ourworldindata.org/human-height"
-          />
-        )}
-        {adult && (
-          <Reference
-            label="Mean weight"
-            value={displayMass(p.kg, u)}
-            baseline={displayMass(62, u)}
-            unit={u}
-            source="Adults · 2005 estimate"
-            url="https://link.springer.com/article/10.1186/1471-2458-12-439"
-          />
-        )}
-        <Reference
-          label="Median age"
-          value={p.age}
-          baseline={30.4}
-          unit="yr"
-          source="All ages · 2023"
-          url="https://population.un.org/dataportal/data/indicators/19%2C49/locations/900/start/2022/end/2100/table/pivotbyvariant?df=d93dac53-22b0-4ea4-9dfb-2323a0af5f6e"
-        />
+        <Strength profile={p} factor={displayMass(1, u)} unit={u} />
       </form>
     </dialog>
   );

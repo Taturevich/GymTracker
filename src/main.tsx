@@ -1,3 +1,4 @@
+import { Strength } from "./Strength";
 import { Tip } from "./Tip";
 import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState } from "react";
@@ -287,6 +288,12 @@ function App() {
               </p>
             )}
             <Chart key={selected} rows={rows} factor={factor} unit={unit} />
+            <Strength
+              profile={profile}
+              rows={rows}
+              unit={unit}
+              factor={factor}
+            />
             <div className="heading">
               <h2>History</h2>
               <small>

@@ -14,13 +14,14 @@ Select kg or lb on each set. Changing units converts the number already entered.
 
 Settings stores optional height, weight, sex and age on this device. Saving a changed weight updates today's record. The current age is entered manually. A lift's best external load divided by the current body weight appears on its chart page. It is not a percentile. [Competition data](https://www.sciencedirect.com/science/article/pii/S1440244024002469) describe competitive powerlifters and cannot stand in for all people.
 
-| Comparison | Population and source |
-| --- | --- |
-| Mean height | Men 171 cm, women 159 cm, born in 1996. [Our World in Data using NCD-RisC](https://ourworldindata.org/human-height) |
-| Mean body mass | 62 kg, adults of both sexes combined, historical estimate for 2005. [Walpole et al., 2012](https://link.springer.com/article/10.1186/1471-2458-12-439) |
-| Median age | 30.4 years, world population including children, 2023. [UN World Population Prospects 2024](https://population.un.org/dataportal/data/indicators/19%2C49/locations/900/start/2022/end/2100/table/pivotbyvariant?df=d93dac53-22b0-4ea4-9dfb-2323a0af5f6e) |
+### Strength comparisons
 
-Adult comparisons require age 18 or older. These are separate reference populations. The app does not infer a healthy weight or suggest lifting targets from them.
+Set age, sex and body weight to see reference one-rep maximums (1RM). Height is stored but has no coefficient in these studies. Both tables use multiples of body weight. The app multiplies the matching ratios by current body weight in kg and converts once to the display unit. Neither study represents everyone worldwide.
+
+- **Fitness tests, ages 20–59**. The [Cooper Institute tables from 1997, reproduced by the University of Ferrara on slide 48](https://www.unife.it/medicina/scienzemotorie/minisiti-LT/valutazioni-funzionali-I/materiale-didattico/valutazioni-funzionali-i-2015-2016/Forza%20e%20Resistenza%20muscolare.pdf/at_download/file#page=48) give an average category for bench press and leg press by sex and decade. This is a range, not a population mean. Leg press results depend on the machine. For a 75 kg man aged 30–39, the bench press range is 0.86 to 1.00 times body weight, or 64.5–75 kg.
+- **Competitive powerlifters, ages 18+**. [Van den Hoek et al. (2024)](https://pubmed.ncbi.nlm.nih.gov/39060209/) analysed 809,986 competition entries. These comparisons use median ratios from the [squat](https://fitnessnorms.com/strength/squat/), [bench press](https://fitnessnorms.com/strength/bench-press/) and [deadlift](https://fitnessnorms.com/strength/deadlift/) age and sex tables. The competitors lifted without supportive suits in drug-tested competitions. Entries may include repeat competitors.
+
+The exercise view uses the fitness range when available and labels competitive medians separately. The green marker is the best estimate on the latest day with a qualifying set, independent of the selected chart period. The grey band or marker shows the reference. Exercise variants without a matching table have no comparison. These figures are descriptive, not suggested training loads.
 
 ## Try it without Telegram
 

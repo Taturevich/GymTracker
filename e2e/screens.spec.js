@@ -66,6 +66,11 @@ for (const width of [320, 390, 1280])
     await search.fill("bp");
     await page.locator(".exercise").first().click();
     await inspect(page, "chart" + width);
+    await expect(page.locator(".comparison")).toContainText("64.5–75 kg");
+    await expect(page.locator(".comparison .yours")).toContainText("99.3 kg");
+    await page.locator(".comparison").scrollIntoViewIfNeeded();
+    await inspect(page, "compare" + width);
+
     for (const name of ["Volume", "Reps", "Sets", "Est. 1RM", "Top weight"]) {
       await btn(page, name).click();
       await expect(page.getByRole("slider")).toBeVisible();
@@ -92,16 +97,16 @@ for (const width of [320, 390, 1280])
     await inspect(page, "edit" + width);
     await btn(page, "Close").click();
     await btn(page, "Settings").click();
-    await page.locator("summary").click();
+    await page.getByText("Weight history").click();
     await inspect(page, "profile" + width);
-    await btn(page, "Compare measurements").click();
+    await btn(page.getByRole("dialog"), "Strength comparison").click();
     await expect(page.getByRole("tooltip")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toBeVisible();
     await btn(page, "Clear history").click();
     await btn(page, "Close settings").click();
     await btn(page, "Settings").click();
-    await expect(page.locator("summary")).toBeVisible();
+    await expect(page.getByText("Weight history")).toBeVisible();
   });
 test("hover, keyboard and touch tooltips", async ({ browser }) => {
   const page = await browser.newPage({
