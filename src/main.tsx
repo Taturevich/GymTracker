@@ -1,9 +1,12 @@
+import { Overview } from "./Overview";
+import type { View } from "./Chart";
 import { Strength } from "./Strength";
 import { Tip } from "./Tip";
 import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState } from "react";
 import {
   Dumbbell,
+  ChartNoAxesCombined,
   Check,
   Copy,
   ChevronDown,
@@ -74,6 +77,14 @@ function App() {
   const [editing, edit] = useState<Entry | null>(),
     [limit, show] = useState(6);
   const [fresh, setFresh] = useState<string>();
+  const [overview, charts] = useState(false);
+  const [view, setView] = useState<View>({
+    metric: "Top weight",
+    period: "All",
+  });
+  const [combined, combine] = useState(false);
+  const [excluded, exclude] = useState<string[]>([]);
+  const scroll = useRef(0);
   const finder = useRef<HTMLInputElement>(null);
   const [unit, setUnit] = useState<Unit>(
     localStorage.getItem("gym.unit") === "lb" ? "lb" : "kg",
@@ -101,7 +112,21 @@ function App() {
   const recordRow = [...rows]
     .reverse()
     .find((e) => metrics(e.sets)["Top weight"] === record);
+  function showCharts() {
+    scroll.current = 0;
+    choose("");
+    filter("");
+    charts(true);
+    window.scrollTo(0, 0);
+  }
   function home() {
+    if (overview && selected) {
+      choose("");
+      show(6);
+      requestAnimationFrame(() => window.scrollTo(0, scroll.current));
+      return;
+    }
+    charts(false);
     choose("");
     filter("");
     show(6);
@@ -109,8 +134,11 @@ function App() {
   }
   useEffect(() => {
     if (editing !== undefined) return;
-    if (!selected && !settings && loaded) finder.current?.focus();
-    if (!tg?.isVersionAtLeast?.("6.1") || (!selected && !settings && !search))
+    if (!selected && !settings && !overview && loaded) finder.current?.focus();
+    if (
+      !tg?.isVersionAtLeast?.("6.1") ||
+      (!selected && !settings && !search && !overview)
+    )
       return;
     const back = tg.BackButton;
     const dismiss = () => (settings ? configure(false) : home());
@@ -120,7 +148,7 @@ function App() {
       back?.offClick(dismiss);
       back?.hide();
     };
-  }, [editing, settings, selected, loaded, !!search]);
+  }, [editing, settings, selected, loaded, overview, !!search]);
   function open(name: string) {
     choose(name);
     filter("");
@@ -146,8 +174,14 @@ function App() {
     <>
       <header>
         <nav>
-          {selected ? (
-            <Tip tip="Exercises" onClick={home} aria-label="Find exercise">
+          {selected || overview ? (
+            <Tip
+              tip={selected && overview ? "Charts" : "Exercises"}
+              onClick={home}
+              aria-label={
+                selected && overview ? "Back to charts" : "Find exercise"
+              }
+            >
               <ChevronLeft />
             </Tip>
           ) : (
@@ -157,6 +191,16 @@ function App() {
             </strong>
           )}
           <div className="actions">
+            {!overview && (
+              <Tip
+                aria-label="Charts"
+                className="chartsLink"
+                tip="All exercises"
+                onClick={showCharts}
+              >
+                <ChartNoAxesCombined /> {!selected && "Charts"}
+              </Tip>
+            )}
             {selected && (
               <Tip
                 tip="Log sets"
@@ -185,6 +229,23 @@ function App() {
           </div>
         ) : !loaded ? (
           <div className="empty">Loading…</div>
+        ) : overview && !selected ? (
+          <Overview
+            entries={list}
+            view={view}
+            update={setView}
+            factor={factor}
+            unit={unit}
+            combined={combined}
+            combine={combine}
+            excluded={excluded}
+            exclude={exclude}
+            open={(name) => {
+              scroll.current = window.scrollY;
+              open(name);
+            }}
+            home={home}
+          />
         ) : !selected ? (
           <section className="directory">
             <label className="search">
@@ -287,7 +348,13 @@ function App() {
                 {fmt(record / profile.kg)}× body weight
               </p>
             )}
-            <Chart key={selected} rows={rows} factor={factor} unit={unit} />
+            <Chart
+              key={selected}
+              rows={rows}
+              factor={factor}
+              unit={unit}
+              shared={overview ? { view, update: setView } : undefined}
+            />
             <Strength
               profile={profile}
               rows={rows}

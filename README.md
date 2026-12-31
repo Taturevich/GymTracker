@@ -45,6 +45,12 @@ node offline.js
 npx tgcloud status
 ```
 
+## Charts
+
+Tap **Charts** on the search screen. The grid shows all logged exercises, most recent first. Select a metric and period once for all charts. Tap an exercise name for its history. Back returns to the same view.
+
+Use the line chart icon to compare exercises on one scale. Tap a name in the legend to hide or show its line. Tap the chart to see values for one date. A dash means no value was recorded that day. **Latest** restores each exercise's most recent value in the selected period.
+
 ## Reading the chart
 
 Each point combines every logged set for one exercise on one calendar day. Drag or tap the plot, or use the arrow keys, Home and End. The change is measured from the first plotted value in the selected window. The windows are 30, 90 and 365 days or all recorded dates. Missing days have no observations. Lines between points are visual guides.

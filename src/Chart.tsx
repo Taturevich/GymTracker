@@ -1,5 +1,5 @@
 import { Tip, Help } from "./Tip";
-import { useState } from "react";
+import { useState, useId } from "react";
 import { ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { metrics, ago } from "./stats";
 import type { Entry } from "./data";
@@ -42,28 +42,96 @@ const definitions = {
   "Est. 1RM": "Estimated one-rep max · Brzycki formula · 1–10 reps",
 };
 const ranges = { "1M": 30, "3M": 90, "1Y": 365, All: Infinity };
-export function Chart({
-  rows,
-  factor,
-  unit,
-}: {
-  rows: Entry[];
-  factor: number;
-  unit: string;
-}) {
-  const [metric, setMetric] = useState<(typeof labels)[number]>("Top weight");
-  const [period, setPeriod] = useState<keyof typeof ranges>("3M");
-  const [focus, setFocus] = useState<string>();
+type Metric = (typeof labels)[number];
+type Period = keyof typeof ranges;
+export type View = { metric: Metric; period: Period };
+type Controls = { view: View; update: (v: View) => void };
+export function Metrics({ view, update }: Controls) {
+  const { metric } = view;
+  const setMetric = (m: Metric) => update({ ...view, metric: m });
+  return (
+    <div className="tabs">
+      {labels.map((m) => (
+        <Tip
+          tip={definitions[m]}
+          key={m}
+          aria-pressed={metric === m}
+          onClick={() => {
+            setMetric(m);
+          }}
+        >
+          {m}
+        </Tip>
+      ))}
+    </div>
+  );
+}
+export function Periods({ view, update }: Controls) {
+  const { period } = view;
+  const setPeriod = (p: Period) => update({ ...view, period: p });
+  return (
+    <div className="range">
+      {(Object.keys(ranges) as (keyof typeof ranges)[]).map((r) => (
+        <Tip
+          tip={r === "All" ? "All dates" : ranges[r] + " days"}
+          key={r}
+          aria-pressed={period === r}
+          onClick={() => {
+            setPeriod(r);
+          }}
+        >
+          {r}
+        </Tip>
+      ))}
+    </div>
+  );
+}
+export function series(
+  rows: Entry[],
+  factor: number,
+  { metric, period }: View,
+) {
   const days = new Map<string, Entry["sets"]>();
   for (const e of rows)
     days.set(e.date, [...(days.get(e.date) ?? []), ...e.sets]);
   const weighted = !["Reps", "Sets"].includes(metric);
-  const data = [...days].reverse().flatMap(([date, sets]) => {
-    const n = metrics(sets)[metric];
-    return n === null || (period !== "All" && date < ago(ranges[period] - 1))
-      ? []
-      : [{ date, n: n * (weighted ? factor : 1), t: Date.parse(date) }];
+  const cutoff = period === "All" ? "" : ago(ranges[period] - 1);
+  return [...days]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([date, sets]) => {
+      const n = metrics(sets)[metric];
+      return n === null || date < cutoff
+        ? []
+        : [{ date, n: n * (weighted ? factor : 1), t: Date.parse(date) }];
+    });
+}
+export function Chart({
+  rows,
+  factor,
+  unit,
+  shared,
+  compact = false,
+}: {
+  rows: Entry[];
+  factor: number;
+  unit: string;
+  shared?: Controls;
+  compact?: boolean;
+}) {
+  const [local, setLocal] = useState<View>({
+    metric: "Top weight",
+    period: "3M",
   });
+  const view = shared?.view ?? local;
+  const { metric } = view;
+  const [focus, setFocus] = useState<string>();
+  const update = (v: View) => {
+    setFocus(undefined);
+    (shared?.update ?? setLocal)(v);
+  };
+  const area = useId();
+  const weighted = !["Reps", "Sets"].includes(metric);
+  const data = series(rows, factor, view);
   const low = Math.min(...data.map((p) => p.n)),
     high = Math.max(...data.map((p) => p.n));
   const target = Math.max(
@@ -100,21 +168,7 @@ export function Chart({
       : metric.toLowerCase();
   return (
     <section className="panel">
-      <div className="tabs">
-        {labels.map((m) => (
-          <Tip
-            tip={definitions[m]}
-            key={m}
-            aria-pressed={metric === m}
-            onClick={() => {
-              setMetric(m);
-              setFocus(undefined);
-            }}
-          >
-            {m}
-          </Tip>
-        ))}
-      </div>
+      {!compact && <Metrics view={view} update={update} />}
       <div className="stats">
         <div>
           {selected ? (
@@ -136,28 +190,16 @@ export function Chart({
               <div className="muted">
                 {dateLabel(selected.date, true)}
                 {change !== 0 ? " · since " + dateLabel(points[0].date) : ""}
-                <Help label="Chart details" tip={definitions[metric]} />
+                {!compact && (
+                  <Help label="Chart details" tip={definitions[metric]} />
+                )}
               </div>
             </>
           ) : (
             <strong>—</strong>
           )}
         </div>
-        <div className="range">
-          {(Object.keys(ranges) as (keyof typeof ranges)[]).map((r) => (
-            <Tip
-              tip={r === "All" ? "All dates" : ranges[r] + " days"}
-              key={r}
-              aria-pressed={period === r}
-              onClick={() => {
-                setPeriod(r);
-                setFocus(undefined);
-              }}
-            >
-              {r}
-            </Tip>
-          ))}
-        </div>
+        {!compact && <Periods view={view} update={update} />}
       </div>
       {!selected ? (
         <div className="empty">
@@ -169,7 +211,9 @@ export function Chart({
         <div
           className="plot"
           role="slider"
-          aria-label={metric + " by day"}
+          aria-label={
+            (compact ? rows[0].exercise + " " : "") + metric + " by day"
+          }
           tabIndex={0}
           aria-valuemin={1}
           aria-valuemax={points.length}
@@ -219,13 +263,13 @@ export function Chart({
           ))}
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
             <defs>
-              <linearGradient id="area" x1="0" x2="0" y1="0" y2="1">
+              <linearGradient id={area} x1="0" x2="0" y1="0" y2="1">
                 <stop stopColor="currentColor" stopOpacity=".24" />
                 <stop offset="1" stopColor="currentColor" stopOpacity="0" />
               </linearGradient>
             </defs>
             <polygon
-              fill="url(#area)"
+              fill={"url(#" + area + ")"}
               points={
                 line + " " + points.at(-1)!.x + ",100 " + points[0].x + ",100"
               }
