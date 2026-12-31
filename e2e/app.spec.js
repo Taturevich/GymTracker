@@ -58,13 +58,20 @@ test("settings persist and compare with labelled references", async ({
   await page.getByLabel("Height (cm)").fill("180");
   await page.getByLabel("Age (years)").fill("30");
   await page.getByRole("combobox", { name: "Sex" }).selectOption("male");
+  const settings = page.getByRole("dialog");
+  await expect(settings).not.toContainText(
+    /(?:mean|average) (?:height|weight|body mass)|median age|global comparison/i,
+  );
+  await expect(settings.getByText("1RM range · 1997")).toBeVisible();
+  await expect(page.getByText("64.5–75 kg")).toBeVisible();
+  await page.getByLabel("Height (cm)").fill("165");
   await expect(page.getByText("64.5–75 kg")).toBeVisible();
   await expect(page.getByText("122.3–134.3 kg")).toBeVisible();
   await page.screenshot({ path: "test-results/settings.png" });
   await page.getByText("Powerlifting medians").click();
   await expect(page.getByText("197.3 kg")).toBeVisible();
   await page.getByLabel("Age (years)").fill("60");
-  await expect(page.getByText("Average · 1997")).toHaveCount(0);
+  await expect(page.getByText("1RM range · 1997")).toHaveCount(0);
   await page.getByLabel("Age (years)").fill("30");
 
   await button(page, "Save settings").click();

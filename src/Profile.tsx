@@ -164,7 +164,7 @@ export function ProfileSettings({ profile, unit, close, save }: Props) {
               )}
             </summary>
             {history.map(([date, kg]) => (
-              <div className="reference" key={date}>
+              <div className="weightEntry" key={date}>
                 {dateLabel(date, true)}
                 <strong>
                   {fmt(displayMass(kg, u))} {u}

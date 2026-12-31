@@ -74,7 +74,7 @@ export function Strength({ profile, factor, unit, rows }: Props) {
           />
         </div>
         <div className="liftLine">
-          <span>{range ? "Average range" : "Powerlifting median"}</span>
+          <span>{range ? "Average 1RM range" : "Powerlifting median"}</span>
           <strong>{range ? bounds(range) : mass(hi) + " " + unit}</strong>
         </div>
         <div className="meter" aria-hidden="true">
@@ -111,7 +111,7 @@ export function Strength({ profile, factor, unit, rows }: Props) {
       {ranges.length > 0 && (
         <>
           <div className="liftLine">
-            <b>Average · 1997</b>
+            <b>1RM range · 1997</b>
             <Source url={cooper} label={sexAge} />
           </div>
           {ranges.map((r) => (

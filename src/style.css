@@ -801,25 +801,18 @@ dialog select {
   vertical-align: middle;
   margin-left: 10px;
 }
-.reference {
+.weightEntry {
   display: flex;
   gap: 12px;
   align-items: center;
   justify-content: space-between;
   font-size: 14px;
-  padding: 12px 0;
+  padding: 9px 0;
   border-top: 1px solid var(--line);
 }
-.reference strong {
+.weightEntry strong {
   font-size: 15px;
   white-space: nowrap;
-}
-.reference a {
-  display: block;
-  color: var(--lime);
-  font-size: 12px;
-  margin-top: 5px;
-  text-underline-offset: 3px;
 }
 @media (max-width: 370px) {
   dialog {
@@ -886,22 +879,6 @@ button {
   margin: 0;
   font-size: 16px;
 }
-.reference a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 28px;
-  text-decoration: none;
-}
-.reference b {
-  display: block;
-}
-.reference {
-  padding: 9px 0;
-}
-.profile .reference a:hover {
-  text-decoration: underline;
-}
 .addSet {
   width: 100%;
   border: 1px dashed #485344;
@@ -930,13 +907,10 @@ button {
   .profileFields .primary {
     font-size: 14px;
   }
-  .reference {
+  .weightEntry {
     gap: 6px;
   }
-  .reference strong {
-    font-size: 13px;
-  }
-  .reference b {
+  .weightEntry strong {
     font-size: 13px;
   }
   .muted {
