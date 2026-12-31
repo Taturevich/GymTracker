@@ -1,0 +1,8 @@
+.tgcloud/
+node_modules/
+dist/
+.env*
+playwright-report/
+test-results/
+*.sqlite*
+*.log
