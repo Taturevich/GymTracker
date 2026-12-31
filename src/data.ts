@@ -41,11 +41,9 @@ export const profileKey =
 const call = <T>(input: object) =>
   new Promise<T>((resolve, reject) => {
     if (!tg?.initData || !tg.Serverless)
-      return reject(
-        Error("Open this Mini App inside an updated Telegram client."),
-      );
+      return reject(Error("Open in Telegram."));
     const timeout = setTimeout(
-      () => reject(Error("Connection timed out. Reload to check your log.")),
+      () => reject(Error("Connection timed out. Reload.")),
       20000,
     );
     tg.Serverless.call("log", input, (err, data) => {

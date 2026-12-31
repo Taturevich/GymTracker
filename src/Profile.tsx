@@ -1,5 +1,6 @@
+import { Tip, Help } from "./Tip";
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { X, Check, Trash2, ExternalLink } from "lucide-react";
 import { profileKey, type Unit } from "./data";
 import { fmt, dateLabel, Spark } from "./Chart";
 import { day } from "./stats";
@@ -47,7 +48,7 @@ function Reference({
           {label} · {fmt(baseline)} {unit}
         </b>
         <a href={url} target="_blank" rel="noopener noreferrer">
-          {source} ↗
+          {source} <ExternalLink size={13} />
         </a>
       </div>
       {value > 0 && (
@@ -98,15 +99,24 @@ export function ProfileSettings({ profile, unit, close, save }: Props) {
           try {
             save({ ...p, history }, u);
           } catch {
-            fail("Storage unavailable. Check your device settings.");
+            fail("Device storage unavailable.");
           }
         }}
       >
         <div className="heading">
           <h2>Settings</h2>
-          <button aria-label="Close settings" type="button" onClick={close}>
+          <Help
+            label="Storage"
+            tip="Saved on this device. One weight per day."
+          />
+          <Tip
+            tip="Close"
+            aria-label="Close settings"
+            type="button"
+            onClick={close}
+          >
             <X />
-          </button>
+          </Tip>
         </div>
         <div className="profileFields">
           <label>
@@ -173,10 +183,12 @@ export function ProfileSettings({ profile, unit, close, save }: Props) {
               <option value="male">Male</option>
             </select>
           </label>
-          <button className="primary">Save settings</button>
+          <button className="primary" aria-label="Save settings">
+            <Check /> Save
+          </button>
         </div>
         {error && <p role="alert">{error}</p>}
-        <small>Profile saved on this device. One weight entry per day.</small>
+
         {history.length > 0 && (
           <details>
             <summary>
@@ -193,7 +205,8 @@ export function ProfileSettings({ profile, unit, close, save }: Props) {
                 </strong>
               </div>
             ))}
-            <button
+            <Tip
+              tip="Clear weight history on save"
               type="button"
               className="danger"
               onClick={() => {
@@ -201,24 +214,24 @@ export function ProfileSettings({ profile, unit, close, save }: Props) {
                 show("");
               }}
             >
-              Clear weight history on save
-            </button>
+              <Trash2 /> Clear history
+            </Tip>
           </details>
         )}
-        <h3>Worldwide comparisons</h3>
-        <small>
-          Differences show your measurement minus the reference. The studies
-          cover different populations and years.
-        </small>
+        <div className="sectionTitle">
+          <h3>Global comparison</h3>
+          <Help
+            label="Compare measurements"
+            tip="Your value minus the reference. Adult height and weight only."
+          />
+        </div>
         {adult && p.sex && (
           <Reference
             label="Mean height"
             value={p.height}
             baseline={p.sex === "male" ? 171 : 159}
             unit="cm"
-            source={
-              (p.sex === "male" ? "Men" : "Women") + " born in 1996 · OWID"
-            }
+            source={(p.sex === "male" ? "Men" : "Women") + " born in 1996"}
             url="https://ourworldindata.org/human-height"
           />
         )}
@@ -228,30 +241,18 @@ export function ProfileSettings({ profile, unit, close, save }: Props) {
             value={displayMass(p.kg, u)}
             baseline={displayMass(62, u)}
             unit={u}
-            source="All adults · 2005 estimate · Walpole et al."
+            source="Adults · 2005 estimate"
             url="https://link.springer.com/article/10.1186/1471-2458-12-439"
           />
-        )}
-        {!adult ? (
-          <small>
-            Height and weight references apply to adults. Enter age 18 or above
-            to compare.
-          </small>
-        ) : (
-          !p.sex && <small>Choose sex to compare height.</small>
         )}
         <Reference
           label="Median age"
           value={p.age}
           baseline={30.4}
           unit="yr"
-          source="All ages · 2023 · UN WPP 2024"
+          source="All ages · 2023"
           url="https://population.un.org/dataportal/data/indicators/19%2C49/locations/900/start/2022/end/2100/table/pivotbyvariant?df=d93dac53-22b0-4ea4-9dfb-2323a0af5f6e"
         />
-        <small>
-          These figures describe populations. They are not training goals. The
-          2005 weight estimate is historical.
-        </small>
       </form>
     </dialog>
   );

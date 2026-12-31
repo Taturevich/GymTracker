@@ -1,3 +1,4 @@
+import { Tip, Help } from "./Tip";
 import { useState } from "react";
 import { ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { metrics, ago } from "./stats";
@@ -33,6 +34,13 @@ export function Spark({ values }: { values: number[] }) {
   );
 }
 const labels = ["Top weight", "Volume", "Reps", "Sets", "Est. 1RM"] as const;
+const definitions = {
+  "Top weight": "Heaviest set",
+  Volume: "Weight × reps, summed across sets",
+  Reps: "Total reps",
+  Sets: "Total sets",
+  "Est. 1RM": "Estimated one-rep max · Brzycki formula · 1–10 reps",
+};
 const ranges = { "1M": 30, "3M": 90, "1Y": 365, All: Infinity };
 export function Chart({
   rows,
@@ -85,12 +93,17 @@ export function Chart({
   const selected = points.find((p) => p.date === focus) ?? points.at(-1);
   const change = selected ? selected.n - data[0].n : 0;
   const line = points.map((p) => p.x + "," + p.y).join(" ");
-  const title = weighted ? unit : metric.toLowerCase();
+  const title = weighted
+    ? unit
+    : selected?.n === 1
+      ? metric.toLowerCase().slice(0, -1)
+      : metric.toLowerCase();
   return (
     <section className="panel">
       <div className="tabs">
         {labels.map((m) => (
-          <button
+          <Tip
+            tip={definitions[m]}
             key={m}
             aria-pressed={metric === m}
             onClick={() => {
@@ -99,7 +112,7 @@ export function Chart({
             }}
           >
             {m}
-          </button>
+          </Tip>
         ))}
       </div>
       <div className="stats">
@@ -111,24 +124,29 @@ export function Chart({
                 {!!change && (
                   <span className={change < 0 ? "negative" : "positive"}>
                     {change > 0 ? <ArrowUpRight /> : <ArrowDownRight />}
-                    {fmt(Math.abs(change))} {title}
+                    {fmt(Math.abs(change))}{" "}
+                    {weighted
+                      ? unit
+                      : Math.abs(change) === 1
+                        ? metric.toLowerCase().slice(0, -1)
+                        : metric.toLowerCase()}
                   </span>
                 )}
               </div>
               <div className="muted">
                 {dateLabel(selected.date, true)}
-                {change !== 0
-                  ? " · change since " + dateLabel(points[0].date)
-                  : ""}
+                {change !== 0 ? " · since " + dateLabel(points[0].date) : ""}
+                <Help label="Chart details" tip={definitions[metric]} />
               </div>
             </>
           ) : (
-            <strong>No data</strong>
+            <strong>—</strong>
           )}
         </div>
         <div className="range">
           {(Object.keys(ranges) as (keyof typeof ranges)[]).map((r) => (
-            <button
+            <Tip
+              tip={r === "All" ? "All dates" : ranges[r] + " days"}
               key={r}
               aria-pressed={period === r}
               onClick={() => {
@@ -137,15 +155,15 @@ export function Chart({
               }}
             >
               {r}
-            </button>
+            </Tip>
           ))}
         </div>
       </div>
       {!selected ? (
         <div className="empty">
           {metric === "Est. 1RM"
-            ? "Log a weighted set of 1–10 reps to see an estimate."
-            : "No sets in this period. Try All."}
+            ? "No weighted sets of 1–10 reps"
+            : "No sets in this period"}
         </div>
       ) : (
         <div
@@ -247,9 +265,6 @@ export function Chart({
             );
           })}
         </div>
-      )}
-      {metric === "Est. 1RM" && (
-        <small>Brzycki estimate from weighted sets of 1–10 reps.</small>
       )}
     </section>
   );

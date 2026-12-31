@@ -1,7 +1,12 @@
+import { Tip } from "./Tip";
 import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState } from "react";
 import {
   Dumbbell,
+  Check,
+  Copy,
+  ChevronDown,
+  Minus,
   Plus,
   ChevronLeft,
   Settings,
@@ -26,7 +31,13 @@ import {
 import { Chart, Spark, fmt, dateLabel } from "./Chart";
 import { day, metrics } from "./stats";
 const errorText = (e: unknown) =>
-  e instanceof Error ? e.message : "Could not save. Try again.";
+  e instanceof SyntaxError
+    ? "Cannot read saved workouts."
+    : e instanceof DOMException
+      ? "Storage unavailable."
+      : e instanceof Error
+        ? e.message
+        : "Save failed. Try again.";
 const byDate = (a: Entry, b: Entry) => b.date.localeCompare(a.date);
 const normalize = (text: string) =>
   text
@@ -135,10 +146,9 @@ function App() {
       <header>
         <nav>
           {selected ? (
-            <button onClick={home} aria-label="Find exercise">
+            <Tip tip="Exercises" onClick={home} aria-label="Find exercise">
               <ChevronLeft />
-              Exercises
-            </button>
+            </Tip>
           ) : (
             <strong>
               <Dumbbell />
@@ -147,14 +157,22 @@ function App() {
           )}
           <div className="actions">
             {selected && (
-              <button className="primary" onClick={() => edit(null)}>
-                <Plus />
-                Log sets
-              </button>
+              <Tip
+                tip="Log sets"
+                aria-label="Log sets"
+                className="primary"
+                onClick={() => edit(null)}
+              >
+                <Plus /> Log
+              </Tip>
             )}
-            <button aria-label="Settings" onClick={() => configure(true)}>
+            <Tip
+              tip="Settings"
+              aria-label="Settings"
+              onClick={() => configure(true)}
+            >
               <Settings />
-            </button>
+            </Tip>
           </div>
         </nav>
       </header>
@@ -165,7 +183,7 @@ function App() {
             <button onClick={() => location.reload()}>Reload</button>
           </div>
         ) : !loaded ? (
-          <div className="empty">Loading your log…</div>
+          <div className="empty">Loading…</div>
         ) : !selected ? (
           <section className="directory">
             <label className="search">
@@ -197,7 +215,7 @@ function App() {
             </label>
             {!!found.length && (
               <>
-                <h2>{typed ? "Your exercises" : "Recent"}</h2>
+                <h2>{typed ? "History" : "Recent"}</h2>
                 {found.map((n) => {
                   const all = list.filter((e) => e.exercise === n);
                   return (
@@ -243,7 +261,7 @@ function App() {
               ) && (
                 <button className="new custom" onClick={() => start(typed)}>
                   <Plus />
-                  Create “{typed}”
+                  {typed}
                 </button>
               )}
           </section>
@@ -251,14 +269,21 @@ function App() {
           <article className="detail">
             <div className="heading title">
               <h1>{selected}</h1>
-              <div className="best">
+              <Tip
+                className="best"
+                help
+                tip="Heaviest set"
+                aria-label={
+                  "Personal record " + fmt(record * factor) + " " + unit
+                }
+              >
                 <Trophy />
-                Best {fmt(record * factor)} {unit}
-              </div>
+                {fmt(record * factor)} {unit}
+              </Tip>
             </div>
             {profile.kg > 0 && record > 0 && (
               <p className="relative">
-                Best load · {fmt(record / profile.kg)}× current body weight
+                {fmt(record / profile.kg)}× body weight
               </p>
             )}
             <Chart key={selected} rows={rows} factor={factor} unit={unit} />
@@ -269,7 +294,12 @@ function App() {
               </small>
             </div>
             {rows.slice(0, limit).map((e) => (
-              <button key={e.id} className="history" onClick={() => edit(e)}>
+              <Tip
+                tip="Edit sets"
+                key={e.id}
+                className="history"
+                onClick={() => edit(e)}
+              >
                 <div>
                   {dateLabel(e.date, true)}{" "}
                   {e === recordRow && record > 0 && (
@@ -277,7 +307,8 @@ function App() {
                   )}
                   <small>
                     {e.sets.length} {e.sets.length === 1 ? "set" : "sets"} ·{" "}
-                    {metrics(e.sets).Reps} reps
+                    {metrics(e.sets).Reps}{" "}
+                    {metrics(e.sets).Reps === 1 ? "rep" : "reps"}
                   </small>
                 </div>
                 <div className="sets">
@@ -289,12 +320,16 @@ function App() {
                   ))}
                 </div>
                 <Pencil />
-              </button>
+              </Tip>
             ))}
             {limit < rows.length && (
-              <button className="new" onClick={() => show(limit + 10)}>
-                Show older entries
-              </button>
+              <Tip
+                tip="Older entries"
+                className="new"
+                onClick={() => show(limit + 10)}
+              >
+                <ChevronDown /> More
+              </Tip>
             )}
           </article>
         )}
@@ -394,7 +429,7 @@ function Editor({
     };
   }, [busy, close]);
   async function submit(remove = false) {
-    if (!exercise) return fail("Enter an exercise name.");
+    if (!exercise) return fail("Enter an exercise.");
     setBusy(true);
     fail("");
     try {
@@ -434,14 +469,15 @@ function Editor({
       >
         <div className="heading">
           <h2>{initial ? "Edit sets" : "Log sets"}</h2>
-          <button
+          <Tip
+            tip="Close"
             type="button"
             disabled={busy}
             onClick={close}
             aria-label="Close"
           >
             <X />
-          </button>
+          </Tip>
         </div>
         <fieldset disabled={busy}>
           <label>
@@ -449,7 +485,7 @@ function Editor({
             <input
               required
               maxLength={60}
-              placeholder="Choose or type a new exercise"
+              placeholder="Exercise name"
               autoComplete="off"
               onBlur={() => display(false)}
               onKeyDown={(e) => {
@@ -505,16 +541,18 @@ function Editor({
             />
           </label>
           {last && (
-            <button
+            <Tip
+              tip={"Copy sets from " + dateLabel(last.date, true)}
+              aria-label="Copy previous sets"
               className="copy"
               type="button"
               onClick={() => set(last.sets.map(inputSet))}
             >
-              Copy {last.sets.length} sets from {dateLabel(last.date)}
-            </button>
+              <Copy /> {dateLabel(last.date)}
+            </Tip>
           )}
           <div className="row">
-            <span>Set</span>
+            <span aria-label="Set number">#</span>
             <span>Weight</span>
             <span>Unit</span>
             <span>Reps</span>
@@ -576,14 +614,15 @@ function Editor({
                     onFocus={(e) => e.target.select()}
                     onChange={(e) => patch({ reps: e.target.value })}
                   />
-                  <button
+                  <Tip
+                    tip={"Remove set " + (i + 1)}
                     type="button"
                     aria-label={"Remove set " + (i + 1)}
                     disabled={sets.length === 1}
                     onClick={() => set(sets.filter((_, j) => i !== j))}
                   >
-                    <X />
-                  </button>
+                    <Minus />
+                  </Tip>
                 </div>
                 {s.kg !== undefined && (
                   <small className="equiv">
@@ -593,30 +632,39 @@ function Editor({
               </div>
             );
           })}
-          <button
-            className="new"
+          <Tip
+            tip="Add set"
+            className="new addSet"
             type="button"
+            aria-label="Add set"
             disabled={sets.length >= 50}
             onClick={() => set([...sets, { ...sets.at(-1)! }])}
           >
-            <Plus /> Add set
-          </button>
+            <Plus />
+          </Tip>
           {error && <p role="alert">{error}</p>}
           <div className="actions">
             {initial && (
-              <button
+              <Tip
+                tip={confirm ? "Confirm deletion" : "Delete entry"}
                 type="button"
                 className="danger"
                 aria-label="Delete entry"
                 onClick={() => (confirm ? submit(true) : ask(true))}
               >
                 <Trash2 />
-                {confirm ? "Confirm delete" : ""}
-              </button>
+                {confirm ? "Delete?" : ""}
+              </Tip>
             )}
-            <button className="primary">
-              {busy ? "Saving…" : "Save sets"}
-            </button>
+            <Tip
+              tip="Save sets"
+              type="submit"
+              className="primary"
+              aria-label="Save sets"
+            >
+              <Check />
+              {busy ? "Saving…" : "Save"}
+            </Tip>
           </div>
         </fieldset>
       </form>

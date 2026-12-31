@@ -149,9 +149,9 @@ test("Telegram device preview handles Back, local persistence and fast search", 
   await expect(field).toBeFocused();
   await field.fill("rdl");
   await page.getByRole("button", { name: "Romanian Deadlift" }).click();
-  await expect(
-    page.getByPlaceholder("Choose or type a new exercise"),
-  ).toHaveValue("Romanian Deadlift");
+  await expect(page.getByPlaceholder("Exercise name")).toHaveValue(
+    "Romanian Deadlift",
+  );
   await page.evaluate(() => window.back());
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
@@ -159,9 +159,7 @@ test("Telegram device preview handles Back, local persistence and fast search", 
   await field.press("Enter");
   await expect(field).toBeHidden();
   await button(page, "Log sets").click();
-  await page.getByPlaceholder("Choose or type a new exercise").fill("pullup");
+  await page.getByPlaceholder("Exercise name").fill("pullup");
   await button(page, "Pull-up").click();
-  await expect(
-    page.getByPlaceholder("Choose or type a new exercise"),
-  ).toHaveValue("Pull-up");
+  await expect(page.getByPlaceholder("Exercise name")).toHaveValue("Pull-up");
 });
