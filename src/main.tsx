@@ -13,12 +13,43 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "./style.css";
-import { read, change, cloud, tg, samples, common, type Entry } from "./data";
+import {
+  read,
+  change,
+  cloud,
+  preview,
+  tg,
+  samples,
+  common,
+  type Entry,
+} from "./data";
 import { Chart, Spark, fmt, dateLabel } from "./Chart";
 import { day, metrics } from "./stats";
 const errorText = (e: unknown) =>
   e instanceof Error ? e.message : "Could not save. Try again.";
 const byDate = (a: Entry, b: Entry) => b.date.localeCompare(a.date);
+const normalize = (text: string) =>
+  text
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+function matches(name: string, query: string) {
+  const key = normalize(name);
+  const alias = name
+    .replace(/deadlift/gi, "dead lift")
+    .replace(/overhead/gi, "over head")
+    .replace(/dumbbell/gi, "dumb bell")
+    .replace(/barbell/gi, "bar bell")
+    .split(/[ -]+/)
+    .map((part) => part[0])
+    .join("")
+    .toLowerCase();
+  return query
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .every((word) => key.includes(normalize(word)) || alias === word);
+}
 function App() {
   const [entries, setEntries] = useState<Entry[]>([]),
     [demo, setDemo] = useState(location.hash === "#demo" && !cloud),
@@ -29,7 +60,24 @@ function App() {
     [picker, pick] = useState(false),
     [search, filter] = useState("");
   const [lb, pounds] = useState(localStorage.getItem("gym.unit") === "lb");
-  const [fresh, setFresh] = useState(false);
+  const [fresh, setFresh] = useState<string>();
+  const finder = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (picker) finder.current?.focus();
+    const back = tg?.BackButton;
+    if (!back || !picker || !tg?.isVersionAtLeast?.("6.1")) return;
+    const dismiss = () => {
+      pick(false);
+      filter("");
+    };
+    back.onClick(dismiss);
+    back.show();
+    return () => {
+      back.offClick(dismiss);
+      back.hide();
+    };
+  }, [picker]);
   const [editing, edit] = useState<Entry | null>(),
     [limit, show] = useState(6);
   const unit = lb ? "lb" : "kg",
@@ -46,6 +94,16 @@ function App() {
   }, []);
   const list = [...(demo ? sample : entries)].sort(byDate);
   const names = [...new Set(list.map((e) => e.exercise))];
+  const found = names.filter((name) => matches(name, search));
+  const suggestions = common.filter(
+    (name) => !names.includes(name) && matches(name, search),
+  );
+  function start(name: string) {
+    pick(false);
+    filter("");
+    setFresh(name);
+    edit(null);
+  }
   const selected = names.includes(choice) ? choice : names[0];
   const rows = list.filter((e) => e.exercise === selected);
   const record = Math.max(...rows.map((e) => metrics(e.sets)["Top weight"]));
@@ -58,7 +116,8 @@ function App() {
     filter("");
     show(6);
     pick(false);
-    if (!cloud) history.replaceState(null, "", demo ? "#log" : "#demo");
+    if (!cloud && !preview)
+      history.replaceState(null, "", demo ? "#log" : "#demo");
   }
   function open(name: string) {
     choose(name);
@@ -71,7 +130,7 @@ function App() {
     if (demo) setSample(next);
     else setEntries(next);
     open(entry.exercise);
-    setFresh(false);
+    setFresh(undefined);
     edit(undefined);
   }
   return (
@@ -122,7 +181,9 @@ function App() {
             ) : (
               !cloud && (
                 <div className="notice">
-                  Saved in this browser only
+                  {preview
+                    ? "Preview � Saved on this device only"
+                    : "Saved in this browser only"}
                   <button onClick={toggle}>View demo →</button>
                 </div>
               )
@@ -143,31 +204,48 @@ function App() {
                 )}
               </div>
             ) : (
-              <div className="layout">
-                <aside className={picker ? "open" : ""}>
-                  <div className="heading">
-                    <h2>Exercises</h2>
-                    <button
-                      className="mobile"
-                      aria-label="Close exercises"
-                      onClick={() => pick(false)}
-                    >
-                      <X />
-                    </button>
-                  </div>
-                  <label className="search">
-                    <Search />
-                    <input
-                      placeholder="Find exercise"
-                      value={search}
-                      onChange={(e) => filter(e.target.value)}
-                    />
-                  </label>
-                  {names
-                    .filter((n) =>
-                      n.toLowerCase().includes(search.toLowerCase()),
-                    )
-                    .map((n) => {
+              <>
+                <button className="mobile quick" onClick={() => pick(true)}>
+                  <Search />
+                  Find exercise
+                </button>
+                <div className="layout">
+                  <aside className={picker ? "open" : ""}>
+                    <div className="heading">
+                      <h2>Exercises</h2>
+                      <button
+                        className="mobile"
+                        aria-label="Close exercises"
+                        onClick={() => {
+                          pick(false);
+                          filter("");
+                        }}
+                      >
+                        <X />
+                      </button>
+                    </div>
+                    <label className="search">
+                      <Search />
+                      <input
+                        ref={finder}
+                        type="search"
+                        maxLength={60}
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") {
+                            pick(false);
+                            filter("");
+                          }
+                          if (e.key === "Enter" && search.trim()) {
+                            if (found.length) open(found[0]);
+                            else start(suggestions[0] ?? search.trim());
+                          }
+                        }}
+                        placeholder="Find exercise"
+                        value={search}
+                        onChange={(e) => filter(e.target.value)}
+                      />
+                    </label>
+                    {found.map((n) => {
                       const all = list.filter((e) => e.exercise === n);
                       return (
                         <button
@@ -191,87 +269,105 @@ function App() {
                         </button>
                       );
                     })}
-                  <button
-                    className="new"
-                    onClick={() => {
-                      pick(false);
-                      setFresh(true);
-                      edit(null);
-                    }}
-                  >
-                    <Plus /> New exercise
-                  </button>
-                </aside>
-                <article>
-                  <div className="heading title">
-                    <h1>{selected}</h1>
-                    <button
-                      className="mobile"
-                      aria-label="Select exercise"
-                      onClick={() => pick(true)}
-                    >
-                      <ChevronDown />
-                    </button>
-                    <div className="best">
-                      <Trophy />
-                      Best {fmt(record * factor)} {unit}
+                    {search.trim() &&
+                      suggestions.slice(0, 8).map((n) => (
+                        <button
+                          key={n}
+                          className="exercise"
+                          onClick={() => start(n)}
+                        >
+                          {n}
+                          <Plus />
+                        </button>
+                      ))}
+                    {(!search.trim() ||
+                      ![...names, ...common].some(
+                        (n) => normalize(n) === normalize(search),
+                      )) && (
+                      <button
+                        className="new custom"
+                        onClick={() => start(search.trim())}
+                      >
+                        <Plus />
+                        {search.trim()
+                          ? "Create �" + search.trim() + "�"
+                          : "New exercise"}
+                      </button>
+                    )}
+                  </aside>
+                  <article>
+                    <div className="heading title">
+                      <h1>{selected}</h1>
+                      <button
+                        className="mobile"
+                        aria-label="Select exercise"
+                        onClick={() => pick(true)}
+                      >
+                        <ChevronDown />
+                      </button>
+                      <div className="best">
+                        <Trophy />
+                        Best {fmt(record * factor)} {unit}
+                      </div>
                     </div>
-                  </div>
-                  <Chart
-                    key={selected}
-                    rows={rows}
-                    factor={factor}
-                    unit={unit}
-                  />
-                  <div className="heading">
-                    <h2>History</h2>
-                    <small>
-                      {rows.length} {rows.length === 1 ? "entry" : "entries"}
-                    </small>
-                  </div>
-                  {rows.slice(0, limit).map((e) => (
-                    <button
-                      key={e.id}
-                      className="history"
-                      onClick={() => edit(e)}
-                    >
-                      <div>
-                        {dateLabel(e.date, true)}{" "}
-                        {e === recordRow && record > 0 && (
-                          <Trophy aria-label="Personal record" />
-                        )}
-                        <small>
-                          {e.sets.length} {e.sets.length === 1 ? "set" : "sets"}{" "}
-                          · {metrics(e.sets).Reps} reps
-                        </small>
-                      </div>
-                      <div className="sets">
-                        {e.sets.map((s, i) => (
-                          <span key={i}>
-                            {fmt(s.kg * factor)} {unit} × {s.reps}
-                          </span>
-                        ))}
-                      </div>
-                      <Pencil />
-                    </button>
-                  ))}
-                  {limit < rows.length && (
-                    <button className="new" onClick={() => show(limit + 10)}>
-                      Show older entries
-                    </button>
-                  )}
-                </article>
-              </div>
+                    <Chart
+                      key={selected}
+                      rows={rows}
+                      factor={factor}
+                      unit={unit}
+                    />
+                    <div className="heading">
+                      <h2>History</h2>
+                      <small>
+                        {rows.length} {rows.length === 1 ? "entry" : "entries"}
+                      </small>
+                    </div>
+                    {rows.slice(0, limit).map((e) => (
+                      <button
+                        key={e.id}
+                        className="history"
+                        onClick={() => edit(e)}
+                      >
+                        <div>
+                          {dateLabel(e.date, true)}{" "}
+                          {e === recordRow && record > 0 && (
+                            <Trophy aria-label="Personal record" />
+                          )}
+                          <small>
+                            {e.sets.length}{" "}
+                            {e.sets.length === 1 ? "set" : "sets"} ·{" "}
+                            {metrics(e.sets).Reps} reps
+                          </small>
+                        </div>
+                        <div className="sets">
+                          {e.sets.map((s, i) => (
+                            <span key={i}>
+                              {fmt(s.kg * factor)} {unit} × {s.reps}
+                            </span>
+                          ))}
+                        </div>
+                        <Pencil />
+                      </button>
+                    ))}
+                    {limit < rows.length && (
+                      <button className="new" onClick={() => show(limit + 10)}>
+                        Show older entries
+                      </button>
+                    )}
+                  </article>
+                </div>
+              </>
             )}
             {editing !== undefined && (
               <Editor
                 initial={editing}
                 entries={list}
-                previous={fresh ? undefined : rows[0]}
+                previous={fresh !== undefined ? undefined : rows[0]}
+                preset={fresh}
                 factor={factor}
                 unit={unit}
                 close={() => {
-                  setFresh(false);
+                  setFresh(undefined);
                   edit(undefined);
                 }}
                 save={save}
@@ -287,6 +383,7 @@ type EditorProps = {
   initial: Entry | null;
   entries: Entry[];
   previous?: Entry;
+  preset?: string;
   factor: number;
   unit: string;
   close: () => void;
@@ -296,6 +393,7 @@ function Editor({
   initial,
   entries,
   previous,
+  preset,
   factor,
   unit,
   close,
@@ -303,7 +401,7 @@ function Editor({
 }: EditorProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState(
-      initial?.exercise ?? previous?.exercise ?? "",
+      initial?.exercise ?? preset ?? previous?.exercise ?? "",
     ),
     [date, setDate] = useState(initial?.date ?? day());
   const [busy, setBusy] = useState(false),
@@ -316,7 +414,11 @@ function Editor({
   const [sets, set] = useState(
     initial?.sets.map(inputSet) ?? [inputSet(previous?.sets[0])],
   );
+  const [suggest, display] = useState(false);
   const options = [...new Set([...entries.map((e) => e.exercise), ...common])];
+  const results = options
+    .filter((n) => matches(n, name) && n !== name.trim())
+    .slice(0, 6);
   const exercise =
     options.find((n) => n.toLowerCase() === name.trim().toLowerCase()) ??
     name.trim();
@@ -326,6 +428,21 @@ function Editor({
   useEffect(() => {
     ref.current?.showModal();
   }, []);
+  useEffect(() => {
+    if (!tg?.isVersionAtLeast?.("6.1")) return;
+    const back = tg.BackButton;
+    const dismiss = () => {
+      if (!busy) close();
+    };
+    back?.show();
+    back?.onClick(dismiss);
+    if (tg.isVersionAtLeast("6.2")) tg.enableClosingConfirmation?.();
+    return () => {
+      back?.offClick(dismiss);
+      back?.hide();
+      if (tg?.isVersionAtLeast?.("6.2")) tg.disableClosingConfirmation?.();
+    };
+  }, [busy, close]);
   async function submit(remove = false) {
     if (!exercise) return fail("Enter an exercise name.");
     setBusy(true);
@@ -388,20 +505,49 @@ function Editor({
               required
               maxLength={60}
               placeholder="Choose or type a new exercise"
-              list="exercises"
+              autoComplete="off"
+              onBlur={() => display(false)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && suggest) {
+                  e.preventDefault();
+                  display(false);
+                }
+              }}
               value={name}
-              onFocus={(e) => e.target.select()}
+              onFocus={(e) => {
+                e.target.select();
+                display(true);
+              }}
               onChange={(e) => {
                 setName(e.target.value);
+                display(true);
                 if (!initial) set([inputSet()]);
               }}
             />
           </label>
-          <datalist id="exercises">
-            {options.map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </datalist>
+          {suggest && results.length > 0 && (
+            <div className="results">
+              {results.map((n) => (
+                <button
+                  type="button"
+                  key={n}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setName(n);
+                    display(false);
+                    if (!initial)
+                      set([
+                        inputSet(
+                          entries.find((e) => e.exercise === n)?.sets[0],
+                        ),
+                      ]);
+                  }}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          )}
           <label>
             Date
             <input

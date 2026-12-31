@@ -60,3 +60,11 @@ The [official platform guide](https://core.telegram.org/bots/serverless/) descri
 Local tests run the actual endpoint with a Node SQLite adapter and simulate the Telegram WebApp bridge in Chromium. They do not execute Telegram's hosted runtime, migration engine or authentication. The CLI's run command is remote. Live verification needs an approved bot.
 
 The CLI scaffold supplied AGENTS.md and [the SDK reference](docs/tgcloud-sdk.md). See [its license](docs/tgcloud-LICENSE).
+
+## Device-only Telegram preview
+
+[Open GymTracker on GitHub Pages](https://taturevich.github.io/GymTracker/). Set the bot menu through BotFather's /setmenubutton command using this URL. A Main Mini App can also use this URL. The preview does not require the bot token or a server. It cannot respond to bot messages. The /start handler is for the future Serverless deployment.
+
+The preview stores workouts in the current web view. The Telegram user identifier only separates local storage keys and is not an authentication boundary. A browser outside Telegram has its own log. Clearing Telegram's website data can erase this history. A future Serverless deployment will use a separate log. Update the bot menu and Main Mini App URL when switching hosts.
+
+Use **Log sets** to type an exercise or choose a suggestion. After the first entry, **Find exercise** searches logged and suggested lifts, including abbreviations like RDL or OHP. Choose an existing exercise for its chart, or a new one to start logging.

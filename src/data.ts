@@ -7,6 +7,16 @@ export type Entry = {
   revision: number;
 };
 type WebApp = {
+  BackButton?: {
+    show(): void;
+    hide(): void;
+    onClick(fn: () => void): void;
+    offClick(fn: () => void): void;
+  };
+  isVersionAtLeast?: (version: string) => boolean;
+  initDataUnsafe?: { user?: { id: number } };
+  enableClosingConfirmation?: () => void;
+  disableClosingConfirmation?: () => void;
   ready: () => void;
   expand: () => void;
   initData: string;
@@ -21,6 +31,11 @@ type WebApp = {
 export const tg = (window as Window & { Telegram?: { WebApp: WebApp } })
   .Telegram?.WebApp;
 export const cloud = location.hostname.endsWith(".tgcloud.ai");
+// A local namespace only. Serverless always uses the verified endpoint identity.
+export const preview = location.hostname === "taturevich.github.io";
+const logKey = preview
+  ? "gymtracker.preview." + (tg?.initDataUnsafe?.user?.id ?? "browser")
+  : "gym.log";
 const call = <T>(input: object) =>
   new Promise<T>((resolve, reject) => {
     if (!tg?.initData || !tg.Serverless)
@@ -38,7 +53,7 @@ const call = <T>(input: object) =>
     });
   });
 export async function read(): Promise<Entry[]> {
-  if (!cloud) return JSON.parse(localStorage.getItem("gym.log") || "[]");
+  if (!cloud) return JSON.parse(localStorage.getItem(logKey) || "[]");
   const all: Entry[] = [];
   for (;;) {
     const page = await call<Entry[]>({
@@ -65,7 +80,7 @@ export async function change(
     ).revision;
   const updated = entries.filter((e) => e.id !== entry.id);
   if (!remove) updated.push({ ...entry, revision });
-  if (!cloud && !demo) localStorage.setItem("gym.log", JSON.stringify(updated));
+  if (!cloud && !demo) localStorage.setItem(logKey, JSON.stringify(updated));
   return updated;
 }
 export const common = [
@@ -84,6 +99,35 @@ export const common = [
   "Push-up",
   "Incline Bench Press",
   "Cable Row",
+  "Front Squat",
+  "Goblet Squat",
+  "Bulgarian Split Squat",
+  "Hack Squat",
+  "Leg Extension",
+  "Leg Curl",
+  "Calf Raise",
+  "Walking Lunge",
+  "Glute Bridge",
+  "Sumo Deadlift",
+  "Dumbbell Bench Press",
+  "Incline Dumbbell Press",
+  "Chest Fly",
+  "Chest Press",
+  "Dumbbell Row",
+  "Seated Cable Row",
+  "Face Pull",
+  "Hammer Curl",
+  "Barbell Curl",
+  "Triceps Pushdown",
+  "Triceps Extension",
+  "Shoulder Press",
+  "Chin-up",
+  "Dip",
+  "Crunch",
+  "Hanging Leg Raise",
+  "Rear Delt Fly",
+  "Cable Fly",
+  "Arnold Press",
 ];
 export function samples() {
   const trends = [

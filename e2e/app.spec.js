@@ -74,3 +74,43 @@ test("hosted build requests verified Serverless storage without local fallback",
   ]);
   expect(await page.evaluate(() => localStorage.getItem("gym.log"))).toBeNull();
 });
+test("Telegram device preview handles Back, local persistence and fast search", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("https://taturevich.github.io/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    await route.fulfill({ response: await page.request.get(path) });
+  });
+  await page.route("https://telegram.org/js/**", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `window.Telegram={WebApp:{ready(){window.ready=true},expand(){window.expanded=true},initDataUnsafe:{user:{id:123}},isVersionAtLeast(){return true},BackButton:{show(){},hide(){},onClick(fn){window.back=fn},offClick(){window.back=null}}}}`,
+    }),
+  );
+  await page.goto("https://taturevich.github.io/");
+  await log(page);
+  await page.reload();
+  await expect(page.locator("h1")).toHaveText("Goblet Squat");
+  expect(await page.evaluate(() => window.ready && window.expanded)).toBe(true);
+  await button(page, "Find exercise").click();
+  const field = page.getByPlaceholder("Find exercise");
+  await expect(field).toBeFocused();
+  await field.fill("rdl");
+  await page.getByRole("button", { name: "Romanian Deadlift" }).click();
+  await expect(
+    page.getByPlaceholder("Choose or type a new exercise"),
+  ).toHaveValue("Romanian Deadlift");
+  await page.evaluate(() => window.back());
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await button(page, "Find exercise").click();
+  await field.fill("squ gob");
+  await field.press("Enter");
+  await expect(field).toBeHidden();
+  await button(page, "Log sets").click();
+  await page.getByPlaceholder("Choose or type a new exercise").fill("pullup");
+  await button(page, "Pull-up").click();
+  await expect(
+    page.getByPlaceholder("Choose or type a new exercise"),
+  ).toHaveValue("Pull-up");
+});
