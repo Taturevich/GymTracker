@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { registerHooks } from "node:module";
 const sql = new DatabaseSync(":memory:");
 sql.exec(
-  "CREATE TABLE sessions (entry_key TEXT PRIMARY KEY, owner INTEGER NOT NULL, revision INTEGER NOT NULL, payload TEXT NOT NULL)",
+  "CREATE TABLE sessions (entry_key TEXT NOT NULL UNIQUE, owner INTEGER NOT NULL, revision INTEGER NOT NULL, payload TEXT NOT NULL)",
 );
 globalThis.testDB = {
   all: (q, p) => sql.prepare(q).all(p),

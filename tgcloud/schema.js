@@ -2,7 +2,7 @@ import { table, text, integer, index } from "sdk/db";
 export const sessions = table(
   "sessions",
   {
-    key: text("entry_key").primaryKey(),
+    key: text("entry_key").notNull().unique(),
     owner: integer("owner").notNull(),
     revision: integer("revision").notNull(),
     payload: text("payload").notNull(),

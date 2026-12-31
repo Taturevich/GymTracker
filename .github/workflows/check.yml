@@ -1,10 +1,11 @@
-name: Check
+name: Check and deploy
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,3 +16,49 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run build
+      - run: npx --no-install tgcloud status
+      - run: npx --no-install playwright install --with-deps chromium --only-shell
+      - run: npm run e2e
+      - run: node offline.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GymTracker-offline
+          path: GymTracker.html
+  telegram:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    concurrency: gymtracker-production
+    steps:
+      - id: access
+        name: Check for Serverless access
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        run: |
+          if [ -n "$TGCLOUD_TOKEN" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No TGCLOUD_TOKEN yet. Deployment skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.access.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: steps.access.outputs.ready == 'true'
+        with:
+          node-version: 24
+          cache: npm
+      - if: steps.access.outputs.ready == 'true'
+        run: npm ci && npm run build
+      - name: Deploy and apply safe migrations
+        if: steps.access.outputs.ready == 'true'
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+        run: |
+          npx --no-install tgcloud fetch
+          npx --no-install tgcloud push
+          npx --no-install tgcloud migrate --safe
+          npx --no-install tgcloud webhook

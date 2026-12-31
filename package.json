@@ -7,7 +7,8 @@
     "deploy": "npm run build && tgcloud push",
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "preview": "vite preview --host 127.0.0.1 --strictPort"
   },
   "repository": {
     "type": "git",
