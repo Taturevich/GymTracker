@@ -683,3 +683,9 @@ aside.open {
 .search input {
   font-size: 16px;
 }
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+button:active {
+  opacity: 0.8;
+}

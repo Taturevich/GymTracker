@@ -182,7 +182,7 @@ function App() {
               !cloud && (
                 <div className="notice">
                   {preview
-                    ? "Preview � Saved on this device only"
+                    ? "Preview · Saved on this device only"
                     : "Saved in this browser only"}
                   <button onClick={toggle}>View demo →</button>
                 </div>
@@ -290,7 +290,7 @@ function App() {
                       >
                         <Plus />
                         {search.trim()
-                          ? "Create �" + search.trim() + "�"
+                          ? "Create “" + search.trim() + "”"
                           : "New exercise"}
                       </button>
                     )}
