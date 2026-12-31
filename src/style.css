@@ -689,3 +689,153 @@ button {
 button:active {
   opacity: 0.8;
 }
+.directory,
+.detail {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 20px 0 56px;
+}
+.directory {
+  max-width: 650px;
+}
+.directory .search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 54px;
+  padding: 12px 16px;
+  box-shadow: 0 -16px 0 var(--base);
+  background: #202426;
+  gap: 12px;
+}
+.directory .search:focus-within {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+.directory input:focus-visible {
+  outline: none;
+}
+.directory h2 {
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin: 22px 0 6px;
+}
+.directory .exercise {
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 16px 2px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.directory .exercise svg:last-child {
+  color: var(--lime);
+  margin-left: 8px;
+}
+.directory .spark {
+  margin-left: auto;
+  color: var(--lime);
+}
+.relative {
+  color: var(--dim);
+  margin: -8px 0 16px;
+  font-size: 14px;
+}
+dialog select {
+  font: inherit;
+  color: var(--ink);
+  font-size: 16px;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--base);
+  padding: 10px 6px;
+  min-height: 46px;
+}
+.row {
+  grid-template-columns: 24px minmax(0, 1.4fr) 64px minmax(0, 1fr) 32px;
+  gap: 6px;
+}
+.row input {
+  padding: 10px 7px;
+  min-height: 46px;
+}
+.row button {
+  padding: 1px;
+}
+.equiv {
+  margin: 4px 0 10px 30px;
+  color: var(--lime);
+}
+.profileFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+  align-items: end;
+}
+.profileFields select {
+  margin-top: 6px;
+  display: block;
+}
+.profileFields .primary {
+  margin-bottom: 16px;
+  min-height: 46px;
+  padding: 8px;
+}
+.profile h3 {
+  margin: 22px 0 6px;
+}
+.profile small {
+  line-height: 1.55;
+  margin-bottom: 10px;
+}
+.profile details {
+  margin-top: 14px;
+}
+.profile summary {
+  cursor: pointer;
+  color: var(--lime);
+}
+.profile summary svg {
+  vertical-align: middle;
+  margin-left: 10px;
+}
+.reference {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.reference strong {
+  font-size: 15px;
+  white-space: nowrap;
+}
+.reference a {
+  display: block;
+  color: var(--lime);
+  font-size: 12px;
+  margin-top: 5px;
+  text-underline-offset: 3px;
+}
+@media (max-width: 370px) {
+  dialog {
+    padding: 12px;
+  }
+  .row {
+    grid-template-columns: 20px minmax(0, 1.4fr) 54px minmax(0, 1fr) 25px;
+    gap: 4px;
+  }
+  .profileFields label {
+    font-size: 12px;
+  }
+  .profileFields select {
+    padding: 5px;
+  }
+  .detail .title {
+    flex-wrap: wrap;
+  }
+}

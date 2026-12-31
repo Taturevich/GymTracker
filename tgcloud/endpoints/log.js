@@ -57,7 +57,8 @@ export default async function (input, ctx) {
         s.kg > 5000
       )
         reject();
-      return { kg: s.kg, reps: s.reps };
+      if (s.unit !== undefined && !["kg", "lb"].includes(s.unit)) reject();
+      return { kg: s.kg, reps: s.reps, unit: s.unit ?? "kg" };
     });
     params[":payload"] = JSON.stringify({
       id,

@@ -17,7 +17,7 @@ const standalone = read("/index.html")
   .replace(
     /<script type="module" crossorigin src="([^"]+)"><\/script>/,
     (_, path) =>
-      '<script type="module">if(!location.hash&&!localStorage.getItem("gym.log"))location.hash="demo";' +
+      '<script type="module">' +
       read(path).replace(/<\/script/gi, "<\\/script") +
       "</script>",
   );

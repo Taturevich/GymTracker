@@ -4,11 +4,27 @@
 
 A strength log for Telegram Mini Apps. Pick an exercise or type your own, enter the weight and reps, and use **Add set** to repeat the previous values. Copy a past entry, backdate a session, or tap any history row to correct or delete it. Enter zero for unweighted sets. For dumbbells or added weight, choose one convention and use it consistently.
 
-![Exercise history and top weight chart with sample data](docs/desktop.png)
+## Search and log
+
+The first screen focuses exercise search and puts previously logged exercises first. Type part of a name, an abbreviation like RDL or OHP, or a new exercise name. Pick an existing exercise to view its chart and use **Log sets** to add another entry.
+
+Select kg or lb on each set. Changing units converts the number already entered. The value below the field shows the other unit. History preserves each set's chosen unit. Charts use the default set in Settings. Internally GymTracker uses the [NIST pound conversion](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication250-31.pdf#page=75) of exactly 0.45359237 kg per pound. Stored loads retain their precision when the display is rounded.
+
+## Profile and references
+
+Settings stores optional height, weight, sex and age on this device. Saving a changed weight updates today's record. The current age is entered manually. A lift's best external load divided by the current body weight appears on its chart page. It is not a percentile. [Competition data](https://www.sciencedirect.com/science/article/pii/S1440244024002469) describe competitive powerlifters and cannot stand in for all people.
+
+| Comparison | Population and source |
+| --- | --- |
+| Mean height | Men 171 cm, women 159 cm, born in 1996. [Our World in Data using NCD-RisC](https://ourworldindata.org/human-height) |
+| Mean body mass | 62 kg, adults of both sexes combined, historical estimate for 2005. [Walpole et al., 2012](https://link.springer.com/article/10.1186/1471-2458-12-439) |
+| Median age | 30.4 years, world population including children, 2023. [UN World Population Prospects 2024](https://population.un.org/dataportal/data/indicators/19%2C49/locations/900/start/2022/end/2100/table/pivotbyvariant?df=d93dac53-22b0-4ea4-9dfb-2323a0af5f6e) |
+
+Adult comparisons require age 18 or older. These are separate reference populations. The app does not infer a healthy weight or suggest lifting targets from them.
 
 ## Try it without Telegram
 
-Download **GymTracker-offline** from a successful [Actions run](https://github.com/Taturevich/GymTracker/actions/workflows/check.yml), unzip it and open GymTracker.html in a modern browser. Choose **My log** to leave the temporary demo and record personal sets. Browser data stays in local storage and does not sync to Telegram. Moving the file, clearing site data or using private browsing can lose access to that log.
+Download **GymTracker-offline** from a successful [Actions run](https://github.com/Taturevich/GymTracker/actions/workflows/check.yml), unzip it and open GymTracker.html in a modern browser. Browser data stays in local storage and does not sync to Telegram. Moving the file, clearing site data or using private browsing can lose access to that log.
 
 For development use Node 24 or newer. The CLI and other dependencies are locked in package-lock.json.
 
@@ -17,7 +33,7 @@ npm ci
 npm run dev
 ```
 
-Open the local address printed by Vite. Choose **View demo** for sample data. To verify the production build and create a standalone HTML file, run the following.
+Open the local address printed by Vite. To verify the production build and create a standalone HTML file, run the following.
 
 ```sh
 npm test
@@ -66,5 +82,3 @@ The CLI scaffold supplied AGENTS.md and [the SDK reference](docs/tgcloud-sdk.md)
 [Open GymTracker on GitHub Pages](https://taturevich.github.io/GymTracker/). Set the bot menu through BotFather's /setmenubutton command using this URL. A Main Mini App can also use this URL. The preview does not require the bot token or a server. It cannot respond to bot messages. The /start handler is for the future Serverless deployment.
 
 The preview stores workouts in the current web view. The Telegram user identifier only separates local storage keys and is not an authentication boundary. A browser outside Telegram has its own log. Clearing Telegram's website data can erase this history. A future Serverless deployment will use a separate log. Update the bot menu and Main Mini App URL when switching hosts.
-
-Use **Log sets** to type an exercise or choose a suggestion. After the first entry, **Find exercise** searches logged and suggested lifts, including abbreviations like RDL or OHP. Choose an existing exercise for its chart, or a new one to start logging.

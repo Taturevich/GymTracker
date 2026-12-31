@@ -62,3 +62,17 @@ test("pages without dropping entries", async () => {
     1,
   );
 });
+test("set units round-trip through SQLite and invalid units are rejected", async () => {
+  const mixed = {
+    ...entry,
+    sets: [
+      { kg: 50, reps: 8, unit: "kg" },
+      { kg: 135 * 0.45359237, reps: 5, unit: "lb" },
+    ],
+  };
+  await call(mixed, 9);
+  assert.deepEqual((await call({ action: "list" }, 9))[0].sets, mixed.sets);
+  await assert.rejects(
+    call({ ...entry, sets: [{ kg: 50, reps: 1, unit: "oz" }] }, 10),
+  );
+});

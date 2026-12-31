@@ -3,12 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import {
   Dumbbell,
   Plus,
-  ChevronDown,
+  ChevronLeft,
+  Settings,
+  ChevronRight,
   X,
   Trash2,
   Pencil,
   Trophy,
-  ChartNoAxesCombined,
   Search,
 } from "lucide-react";
 import "@fontsource-variable/manrope";
@@ -16,10 +17,9 @@ import "./style.css";
 import {
   read,
   change,
-  cloud,
-  preview,
   tg,
-  samples,
+  type Unit,
+  profileKey,
   common,
   type Entry,
 } from "./data";
@@ -50,38 +50,23 @@ function matches(name: string, query: string) {
     .split(/\s+/)
     .every((word) => key.includes(normalize(word)) || alias === word);
 }
+import { ProfileSettings, loadProfile, displayMass, toKg } from "./Profile";
 function App() {
   const [entries, setEntries] = useState<Entry[]>([]),
-    [demo, setDemo] = useState(location.hash === "#demo" && !cloud),
-    [sample, setSample] = useState<Entry[]>(samples);
-  const [loaded, setLoaded] = useState(false),
-    [error, setError] = useState(""),
+    [loaded, setLoaded] = useState(false),
+    [error, setError] = useState("");
+  const [profile, setProfile] = useState(loadProfile);
+  const [settings, configure] = useState(false),
     [choice, choose] = useState(""),
-    [picker, pick] = useState(false),
     [search, filter] = useState("");
-  const [lb, pounds] = useState(localStorage.getItem("gym.unit") === "lb");
-  const [fresh, setFresh] = useState<string>();
-  const finder = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (picker) finder.current?.focus();
-    const back = tg?.BackButton;
-    if (!back || !picker || !tg?.isVersionAtLeast?.("6.1")) return;
-    const dismiss = () => {
-      pick(false);
-      filter("");
-    };
-    back.onClick(dismiss);
-    back.show();
-    return () => {
-      back.offClick(dismiss);
-      back.hide();
-    };
-  }, [picker]);
   const [editing, edit] = useState<Entry | null>(),
     [limit, show] = useState(6);
-  const unit = lb ? "lb" : "kg",
-    factor = lb ? 1 / 0.45359237 : 1;
+  const [fresh, setFresh] = useState<string>();
+  const finder = useRef<HTMLInputElement>(null);
+  const [unit, setUnit] = useState<Unit>(
+    localStorage.getItem("gym.unit") === "lb" ? "lb" : "kg",
+  );
+  const factor = displayMass(1, unit);
   useEffect(() => {
     tg?.ready();
     tg?.expand();
@@ -92,288 +77,251 @@ function App() {
       })
       .catch((e) => setError(errorText(e)));
   }, []);
-  const list = [...(demo ? sample : entries)].sort(byDate);
+  const list = [...entries].sort(byDate);
   const names = [...new Set(list.map((e) => e.exercise))];
   const found = names.filter((name) => matches(name, search));
   const suggestions = common.filter(
     (name) => !names.includes(name) && matches(name, search),
   );
-  function start(name: string) {
-    pick(false);
-    filter("");
-    setFresh(name);
-    edit(null);
-  }
-  const selected = names.includes(choice) ? choice : names[0];
+  const selected = names.includes(choice) ? choice : "";
   const rows = list.filter((e) => e.exercise === selected);
   const record = Math.max(...rows.map((e) => metrics(e.sets)["Top weight"]));
   const recordRow = [...rows]
     .reverse()
     .find((e) => metrics(e.sets)["Top weight"] === record);
-  function toggle() {
-    setDemo(!demo);
+  function home() {
     choose("");
     filter("");
     show(6);
-    pick(false);
-    if (!cloud && !preview)
-      history.replaceState(null, "", demo ? "#log" : "#demo");
+    window.scrollTo(0, 0);
   }
+  useEffect(() => {
+    if (editing !== undefined) return;
+    if (!selected && !settings && loaded) finder.current?.focus();
+    if (!tg?.isVersionAtLeast?.("6.1") || (!selected && !settings && !search))
+      return;
+    const back = tg.BackButton;
+    const dismiss = () => (settings ? configure(false) : home());
+    back?.show();
+    back?.onClick(dismiss);
+    return () => {
+      back?.offClick(dismiss);
+      back?.hide();
+    };
+  }, [editing, settings, selected, loaded, !!search]);
   function open(name: string) {
     choose(name);
-    pick(false);
     filter("");
     show(6);
+    window.scrollTo(0, 0);
   }
-  async function save(entry: Entry, remove = false) {
-    const next = await change(demo ? sample : entries, entry, remove, demo);
-    if (demo) setSample(next);
-    else setEntries(next);
-    open(entry.exercise);
+  function start(name: string) {
+    setFresh(name);
+    edit(null);
+  }
+  function close() {
     setFresh(undefined);
     edit(undefined);
   }
+  async function save(entry: Entry, remove = false) {
+    const next = await change(entries, entry, remove);
+    setEntries(next);
+    open(entry.exercise);
+    close();
+  }
+  const typed = search.trim();
   return (
     <>
       <header>
         <nav>
-          <strong>
-            <Dumbbell />
-            GymTracker
-          </strong>
-          <div className="actions">
-            <button
-              className="unit"
-              title="Switch weight unit"
-              onClick={() => {
-                localStorage.setItem("gym.unit", lb ? "kg" : "lb");
-                pounds(!lb);
-              }}
-            >
-              {unit} ⇄
+          {selected ? (
+            <button onClick={home} aria-label="Find exercise">
+              <ChevronLeft />
+              Exercises
             </button>
-            <button
-              className="primary"
-              disabled={!loaded}
-              onClick={() => edit(null)}
-            >
-              <Plus />
-              Log sets
+          ) : (
+            <strong>
+              <Dumbbell />
+              GymTracker
+            </strong>
+          )}
+          <div className="actions">
+            {selected && (
+              <button className="primary" onClick={() => edit(null)}>
+                <Plus />
+                Log sets
+              </button>
+            )}
+            <button aria-label="Settings" onClick={() => configure(true)}>
+              <Settings />
             </button>
           </div>
         </nav>
       </header>
       <main>
         {error ? (
-          <div className="empty" role="alert">
+          <div role="alert">
             {error}
             <button onClick={() => location.reload()}>Reload</button>
           </div>
         ) : !loaded ? (
           <div className="empty">Loading your log…</div>
-        ) : (
-          <>
-            {demo ? (
-              <div className="notice">
-                Demo · Changes are temporary
-                <button onClick={toggle}>My log →</button>
-              </div>
-            ) : (
-              !cloud && (
-                <div className="notice">
-                  {preview
-                    ? "Preview · Saved on this device only"
-                    : "Saved in this browser only"}
-                  <button onClick={toggle}>View demo →</button>
-                </div>
-              )
-            )}
-            {!list.length ? (
-              <div className="empty intro">
-                <ChartNoAxesCombined size={58} />
-                <h1>{demo ? "Sample log cleared" : "Track your first lift"}</h1>
-                <p>
-                  Log the weight and reps for each set. Your progress chart
-                  starts with the first entry.
-                </p>
-                <button className="primary" onClick={() => edit(null)}>
-                  Log first exercise
-                </button>
-                {!demo && (
-                  <button onClick={toggle}>Explore sample charts</button>
-                )}
-              </div>
-            ) : (
+        ) : !selected ? (
+          <section className="directory">
+            <label className="search">
+              <Search />
+              <input
+                ref={finder}
+                type="search"
+                autoComplete="off"
+                maxLength={60}
+                placeholder="Find exercise"
+                aria-label="Find exercise"
+                value={search}
+                onChange={(e) => filter(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") filter("");
+                  if (e.key === "Enter" && typed) {
+                    const first =
+                      [...found, ...suggestions].find(
+                        (n) => normalize(n) === normalize(typed),
+                      ) ??
+                      found[0] ??
+                      suggestions[0] ??
+                      typed;
+                    if (names.includes(first)) open(first);
+                    else start(first);
+                  }
+                }}
+              />
+            </label>
+            {!!found.length && (
               <>
-                <button className="mobile quick" onClick={() => pick(true)}>
-                  <Search />
-                  Find exercise
-                </button>
-                <div className="layout">
-                  <aside className={picker ? "open" : ""}>
-                    <div className="heading">
-                      <h2>Exercises</h2>
-                      <button
-                        className="mobile"
-                        aria-label="Close exercises"
-                        onClick={() => {
-                          pick(false);
-                          filter("");
-                        }}
-                      >
-                        <X />
-                      </button>
-                    </div>
-                    <label className="search">
-                      <Search />
-                      <input
-                        ref={finder}
-                        type="search"
-                        maxLength={60}
-                        onKeyDown={(e) => {
-                          if (e.key === "Escape") {
-                            pick(false);
-                            filter("");
-                          }
-                          if (e.key === "Enter" && search.trim()) {
-                            if (found.length) open(found[0]);
-                            else start(suggestions[0] ?? search.trim());
-                          }
-                        }}
-                        placeholder="Find exercise"
-                        value={search}
-                        onChange={(e) => filter(e.target.value)}
-                      />
-                    </label>
-                    {found.map((n) => {
-                      const all = list.filter((e) => e.exercise === n);
-                      return (
-                        <button
-                          key={n}
-                          className="exercise"
-                          aria-pressed={selected === n}
-                          onClick={() => open(n)}
-                        >
-                          <div>
-                            {n}
-                            <small>
-                              {all.length}{" "}
-                              {all.length === 1 ? "entry" : "entries"}
-                            </small>
-                          </div>
-                          <Spark
-                            values={all
-                              .reverse()
-                              .map((e) => metrics(e.sets)["Top weight"])}
-                          />
-                        </button>
-                      );
-                    })}
-                    {search.trim() &&
-                      suggestions.slice(0, 8).map((n) => (
-                        <button
-                          key={n}
-                          className="exercise"
-                          onClick={() => start(n)}
-                        >
-                          {n}
-                          <Plus />
-                        </button>
-                      ))}
-                    {(!search.trim() ||
-                      ![...names, ...common].some(
-                        (n) => normalize(n) === normalize(search),
-                      )) && (
-                      <button
-                        className="new custom"
-                        onClick={() => start(search.trim())}
-                      >
-                        <Plus />
-                        {search.trim()
-                          ? "Create “" + search.trim() + "”"
-                          : "New exercise"}
-                      </button>
-                    )}
-                  </aside>
-                  <article>
-                    <div className="heading title">
-                      <h1>{selected}</h1>
-                      <button
-                        className="mobile"
-                        aria-label="Select exercise"
-                        onClick={() => pick(true)}
-                      >
-                        <ChevronDown />
-                      </button>
-                      <div className="best">
-                        <Trophy />
-                        Best {fmt(record * factor)} {unit}
+                <h2>{typed ? "Your exercises" : "Recent"}</h2>
+                {found.map((n) => {
+                  const all = list.filter((e) => e.exercise === n);
+                  return (
+                    <button
+                      className="exercise"
+                      key={n}
+                      onClick={() => open(n)}
+                    >
+                      <div>
+                        {n}
+                        <small>
+                          {dateLabel(all[0].date)} · {all[0].sets.length}{" "}
+                          {all[0].sets.length === 1 ? "set" : "sets"}
+                        </small>
                       </div>
-                    </div>
-                    <Chart
-                      key={selected}
-                      rows={rows}
-                      factor={factor}
-                      unit={unit}
-                    />
-                    <div className="heading">
-                      <h2>History</h2>
-                      <small>
-                        {rows.length} {rows.length === 1 ? "entry" : "entries"}
-                      </small>
-                    </div>
-                    {rows.slice(0, limit).map((e) => (
-                      <button
-                        key={e.id}
-                        className="history"
-                        onClick={() => edit(e)}
-                      >
-                        <div>
-                          {dateLabel(e.date, true)}{" "}
-                          {e === recordRow && record > 0 && (
-                            <Trophy aria-label="Personal record" />
-                          )}
-                          <small>
-                            {e.sets.length}{" "}
-                            {e.sets.length === 1 ? "set" : "sets"} ·{" "}
-                            {metrics(e.sets).Reps} reps
-                          </small>
-                        </div>
-                        <div className="sets">
-                          {e.sets.map((s, i) => (
-                            <span key={i}>
-                              {fmt(s.kg * factor)} {unit} × {s.reps}
-                            </span>
-                          ))}
-                        </div>
-                        <Pencil />
-                      </button>
-                    ))}
-                    {limit < rows.length && (
-                      <button className="new" onClick={() => show(limit + 10)}>
-                        Show older entries
-                      </button>
-                    )}
-                  </article>
-                </div>
+                      {all.length > 1 && (
+                        <Spark
+                          values={all
+                            .reverse()
+                            .map((e) => metrics(e.sets)["Top weight"])}
+                        />
+                      )}
+                      <ChevronRight />
+                    </button>
+                  );
+                })}
               </>
             )}
-            {editing !== undefined && (
-              <Editor
-                initial={editing}
-                entries={list}
-                previous={fresh !== undefined ? undefined : rows[0]}
-                preset={fresh}
-                factor={factor}
-                unit={unit}
-                close={() => {
-                  setFresh(undefined);
-                  edit(undefined);
-                }}
-                save={save}
-              />
+            {suggestions.length > 0 && (
+              <>
+                <h2>{typed ? "Matches" : "Exercises"}</h2>
+                {suggestions.map((n) => (
+                  <button key={n} className="exercise" onClick={() => start(n)}>
+                    {n}
+                    <Plus />
+                  </button>
+                ))}
+              </>
             )}
-          </>
+            {typed &&
+              ![...names, ...common].some(
+                (n) => normalize(n) === normalize(typed),
+              ) && (
+                <button className="new custom" onClick={() => start(typed)}>
+                  <Plus />
+                  Create “{typed}”
+                </button>
+              )}
+          </section>
+        ) : (
+          <article className="detail">
+            <div className="heading title">
+              <h1>{selected}</h1>
+              <div className="best">
+                <Trophy />
+                Best {fmt(record * factor)} {unit}
+              </div>
+            </div>
+            {profile.kg > 0 && record > 0 && (
+              <p className="relative">
+                Best load · {fmt(record / profile.kg)}× current body weight
+              </p>
+            )}
+            <Chart key={selected} rows={rows} factor={factor} unit={unit} />
+            <div className="heading">
+              <h2>History</h2>
+              <small>
+                {rows.length} {rows.length === 1 ? "entry" : "entries"}
+              </small>
+            </div>
+            {rows.slice(0, limit).map((e) => (
+              <button key={e.id} className="history" onClick={() => edit(e)}>
+                <div>
+                  {dateLabel(e.date, true)}{" "}
+                  {e === recordRow && record > 0 && (
+                    <Trophy aria-label="Personal record" />
+                  )}
+                  <small>
+                    {e.sets.length} {e.sets.length === 1 ? "set" : "sets"} ·{" "}
+                    {metrics(e.sets).Reps} reps
+                  </small>
+                </div>
+                <div className="sets">
+                  {e.sets.map((s, i) => (
+                    <span key={i}>
+                      {fmt(displayMass(s.kg, s.unit ?? unit))} {s.unit ?? unit}{" "}
+                      × {s.reps}
+                    </span>
+                  ))}
+                </div>
+                <Pencil />
+              </button>
+            ))}
+            {limit < rows.length && (
+              <button className="new" onClick={() => show(limit + 10)}>
+                Show older entries
+              </button>
+            )}
+          </article>
+        )}
+        {settings && (
+          <ProfileSettings
+            profile={profile}
+            unit={unit}
+            close={() => configure(false)}
+            save={(value, u) => {
+              localStorage.setItem(profileKey, JSON.stringify(value));
+              localStorage.setItem("gym.unit", u);
+              setProfile(value);
+              setUnit(u);
+              configure(false);
+            }}
+          />
+        )}
+        {editing !== undefined && (
+          <Editor
+            initial={editing}
+            entries={list}
+            previous={fresh === undefined ? rows[0] : undefined}
+            preset={fresh}
+            unit={unit}
+            close={close}
+            save={save}
+          />
         )}
       </main>
     </>
@@ -384,8 +332,8 @@ type EditorProps = {
   entries: Entry[];
   previous?: Entry;
   preset?: string;
-  factor: number;
-  unit: string;
+
+  unit: Unit;
   close: () => void;
   save: (e: Entry, remove?: boolean) => Promise<void>;
 };
@@ -394,7 +342,7 @@ function Editor({
   entries,
   previous,
   preset,
-  factor,
+
   unit,
   close,
   save,
@@ -408,7 +356,9 @@ function Editor({
     [confirm, ask] = useState(false),
     [error, fail] = useState("");
   const inputSet = (s?: Entry["sets"][number]) => ({
-    weight: s ? String(+(s.kg * factor).toFixed(3)) : "",
+    unit: s?.unit ?? unit,
+    kg: s?.kg,
+    weight: s ? String(+displayMass(s.kg, s.unit ?? unit).toFixed(4)) : "",
     reps: s ? String(s.reps) : "",
   });
   const [sets, set] = useState(
@@ -454,16 +404,11 @@ function Editor({
           date,
           exercise,
           revision: initial?.revision ?? 0,
-          sets: sets.map((s, i) => {
-            const old = initial?.sets[i];
-            return {
-              kg:
-                old && inputSet(old).weight === s.weight
-                  ? old.kg
-                  : +s.weight / factor,
-              reps: +s.reps,
-            };
-          }),
+          sets: sets.map((s) => ({
+            kg: s.kg ?? 0,
+            unit: s.unit,
+            reps: +s.reps,
+          })),
         },
         remove,
       );
@@ -570,43 +515,84 @@ function Editor({
           )}
           <div className="row">
             <span>Set</span>
-            <span>Weight ({unit})</span>
+            <span>Weight</span>
+            <span>Unit</span>
             <span>Reps</span>
           </div>
-          {sets.map((s, i) => (
-            <div className="row" key={i}>
-              {i + 1}
-              {(["weight", "reps"] as const).map((field) => (
-                <input
-                  key={field}
-                  aria-label={field + " " + (i + 1)}
-                  required
-                  type="number"
-                  step={field === "reps" ? 1 : "any"}
-                  inputMode={field === "reps" ? "numeric" : "decimal"}
-                  min={field === "reps" ? 1 : 0}
-                  max={field === "reps" ? 999 : 5000 * factor}
-                  value={s[field]}
-                  onFocus={(e) => e.target.select()}
-                  onChange={(e) =>
-                    set(
-                      sets.map((v, j) =>
-                        j === i ? { ...v, [field]: e.target.value } : v,
-                      ),
-                    )
-                  }
-                />
-              ))}
-              <button
-                type="button"
-                aria-label={"Remove set " + (i + 1)}
-                disabled={sets.length === 1}
-                onClick={() => set(sets.filter((_, j) => i !== j))}
-              >
-                <X />
-              </button>
-            </div>
-          ))}
+          {sets.map((s, i) => {
+            const patch = (updates: Partial<typeof s>) =>
+              set(sets.map((v, j) => (i === j ? { ...v, ...updates } : v)));
+            const other = s.unit === "kg" ? "lb" : "kg";
+            return (
+              <div className="setLine" key={i}>
+                <div className="row">
+                  <span>{i + 1}</span>
+                  <input
+                    aria-label={"weight " + (i + 1)}
+                    required
+                    type="number"
+                    step="any"
+                    inputMode="decimal"
+                    min="0"
+                    max={displayMass(5000, s.unit)}
+                    value={s.weight}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) =>
+                      patch({
+                        weight: e.target.value,
+                        kg:
+                          e.target.value === ""
+                            ? undefined
+                            : toKg(+e.target.value, s.unit),
+                      })
+                    }
+                  />
+                  <select
+                    aria-label={"Unit for set " + (i + 1)}
+                    value={s.unit}
+                    onChange={(e) => {
+                      const u = e.target.value as Unit;
+                      patch({
+                        unit: u,
+                        weight:
+                          s.kg === undefined
+                            ? ""
+                            : String(+displayMass(s.kg, u).toFixed(4)),
+                      });
+                    }}
+                  >
+                    <option>kg</option>
+                    <option>lb</option>
+                  </select>
+                  <input
+                    aria-label={"reps " + (i + 1)}
+                    required
+                    type="number"
+                    step="1"
+                    inputMode="numeric"
+                    min="1"
+                    max="999"
+                    value={s.reps}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => patch({ reps: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    aria-label={"Remove set " + (i + 1)}
+                    disabled={sets.length === 1}
+                    onClick={() => set(sets.filter((_, j) => i !== j))}
+                  >
+                    <X />
+                  </button>
+                </div>
+                {s.kg !== undefined && (
+                  <small className="equiv">
+                    ≈ {fmt(displayMass(s.kg, other))} {other}
+                  </small>
+                )}
+              </div>
+            );
+          })}
           <button
             className="new"
             type="button"

@@ -1,10 +1,7 @@
 import { test, expect } from "@playwright/test";
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 async function log(page) {
-  await button(page, "Log sets").click();
-  await page
-    .getByPlaceholder("Choose or type a new exercise")
-    .fill("Goblet Squat");
+  await button(page, "Goblet Squat").click();
   await page.getByLabel("weight 1").fill("22.5");
   await page.getByLabel("reps 1").fill("8");
   await button(page, "Add set").click();
@@ -12,46 +9,98 @@ async function log(page) {
   await button(page, "Save sets").click();
   await expect(page.locator("h1")).toHaveText("Goblet Squat");
 }
-test("phone log persists, edits, changes units and deletes", async ({
+test("mixed units convert and persist without changing the workout", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/");
-  await log(page);
-  await page.reload();
-  await button(page, "Volume").click();
-  await expect(page.locator(".num")).toContainText("337.5");
-  await page.locator(".history").first().click();
-  await page.getByLabel("weight 2").fill("25");
+  await page.goto("/#demo");
+  await expect(page.getByPlaceholder("Find exercise")).toBeFocused();
+  await expect(page.getByText(/demo|sample|preview/i)).toHaveCount(0);
+  await button(page, "Bench Press").click();
+  await page.getByLabel("weight 1").fill("50");
+  await page.getByLabel("reps 1").fill("8");
+  await button(page, "Add set").click();
+  const unit = page.getByLabel("Unit for set 2");
+  await unit.selectOption("lb");
+  await expect(page.getByLabel("weight 2")).toHaveValue("110.2311");
+  await page.getByLabel("weight 2").fill("135");
+  await page.getByLabel("reps 2").fill("5");
+  await expect(page.getByText("≈ 61.23 kg")).toBeVisible();
+  await page.screenshot({ path: "test-results/sets.png" });
   await button(page, "Save sets").click();
-  await button(page, "Top weight").click();
-  await expect(page.locator(".num")).toContainText("25");
-  await page.locator(".unit").click();
-  await expect(page.locator(".num")).toContainText("55.12");
-  await page.locator(".history").first().click();
+  await button(page, "Volume").click();
+  await expect(page.locator(".num")).toContainText("706.17");
+  await page.reload();
+  await page.getByRole("button", { name: /Bench Press.*set/ }).click();
+  await expect(page.locator(".history")).toContainText("135 lb");
+  await page.locator(".history").click();
+  await expect(unit).toHaveValue("lb");
+  await unit.selectOption("kg");
+  await unit.selectOption("lb");
+  await expect(page.getByLabel("weight 2")).toHaveValue("135");
+  await page.getByLabel("weight 2").fill("145");
+  await button(page, "Save sets").click();
+  await expect(page.locator(".history")).toContainText("145 lb");
+  await page.locator(".history").click();
   await button(page, "Delete entry").click();
   await button(page, "Delete entry").click();
-  await expect(page.locator("h1")).toHaveText("Track your first lift");
+  await expect(page.getByPlaceholder("Find exercise")).toBeFocused();
 });
-for (const width of [390, 1280])
-  test("interactive demo " + width, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto("/#demo");
-    await expect(page.locator("h1")).toHaveText("Bench Press");
-    await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: "test-results/demo-" + width + ".png" });
+test("settings persist and compare with labelled references", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByPlaceholder("Find exercise").waitFor();
+  await page.screenshot({ path: "test-results/search.png" });
+  await button(page, "Settings").click();
+  await page.getByLabel("Body weight").fill("75");
+  await page.getByLabel("Height (cm)").fill("180");
+  await page.getByLabel("Age (years)").fill("30");
+  await page.getByRole("combobox", { name: "Sex" }).selectOption("male");
+  await expect(page.getByText("+9 cm")).toBeVisible();
+  await expect(page.getByText("+13 kg")).toBeVisible();
+  await page.screenshot({ path: "test-results/settings.png" });
+  await button(page, "Save settings").click();
+  await page.reload();
+  await button(page, "Settings").click();
+  await expect(page.getByLabel("Body weight")).toHaveValue("75");
+  await page.getByRole("combobox", { name: "Sex" }).selectOption("female");
+  await expect(page.getByText("+21 cm")).toBeVisible();
+  await page.getByLabel("Default unit").selectOption("lb");
+  await expect(page.getByLabel("Body weight")).toHaveValue("165.347");
+  await button(page, "Save settings").click();
+  await button(page, "Bench Press").click();
+  await expect(page.getByLabel("Unit for set 1")).toHaveValue("lb");
+});
+for (const width of [320, 1280])
+  test("existing log and history at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await page.evaluate(() =>
+      localStorage.setItem(
+        "gym.log",
+        JSON.stringify(
+          [1, 2, 3].map((i) => ({
+            date: "2025-01-0" + i,
+            id: crypto.randomUUID(),
+            exercise: "Bench Press",
+            revision: 1,
+            sets: [{ kg: 50 + i, reps: 5 }],
+          })),
+        ),
+      ),
+    );
+    await page.reload();
+    await page.getByRole("button", { name: /Bench Press.*set/ }).click();
+    await button(page, "All").click();
+    await page.getByRole("slider").press("Home");
+    await expect(page.locator(".num")).toContainText("51");
     await expect(
       page.evaluate(() => document.documentElement.scrollWidth),
     ).resolves.toBe(width);
-    await page.getByRole("slider").press("Home");
-    await expect(page.locator(".num")).toContainText("55");
-    await button(page, "1M").click();
-    await button(page, "Est. 1RM").click();
-    if (width < 900) await button(page, "Select exercise").click();
-    await page.getByRole("button", { name: /Back Squat/ }).click();
-    await expect(page.locator("h1")).toHaveText("Back Squat");
-    await button(page, "My log →").click();
-    await expect(page.locator("h1")).toHaveText("Track your first lift");
+    await button(page, "Log sets").click();
+    await expect(page.getByLabel("weight 1")).toHaveValue("53");
   });
 test("hosted build requests verified Serverless storage without local fallback", async ({
   page,
@@ -91,9 +140,11 @@ test("Telegram device preview handles Back, local persistence and fast search", 
   await page.goto("https://taturevich.github.io/");
   await log(page);
   await page.reload();
-  await expect(page.locator("h1")).toHaveText("Goblet Squat");
+  await expect(
+    page.getByRole("button", { name: /Goblet Squat/ }),
+  ).toBeVisible();
   expect(await page.evaluate(() => window.ready && window.expanded)).toBe(true);
-  await button(page, "Find exercise").click();
+
   const field = page.getByPlaceholder("Find exercise");
   await expect(field).toBeFocused();
   await field.fill("rdl");
@@ -103,7 +154,7 @@ test("Telegram device preview handles Back, local persistence and fast search", 
   ).toHaveValue("Romanian Deadlift");
   await page.evaluate(() => window.back());
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await button(page, "Find exercise").click();
+
   await field.fill("squ gob");
   await field.press("Enter");
   await expect(field).toBeHidden();
