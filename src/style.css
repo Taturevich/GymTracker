@@ -1202,3 +1202,52 @@ button {
     font-size: 9px;
   }
 }
+
+.sync.ok {
+  color: var(--lime);
+}
+.sync.warn {
+  color: #ffb568;
+}
+.sync.busy svg {
+  animation: rotateSync 1s linear infinite;
+}
+@keyframes rotateSync {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync.busy svg {
+    animation: none;
+  }
+}
+.backups > button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 12px;
+}
+.backups textarea {
+  width: 100%;
+  background: var(--base);
+  height: 90px;
+  color: var(--ink);
+}
+.backups .heading span {
+  color: var(--dim);
+  padding: 10px;
+}
+@media (max-width: 480px) {
+  nav .actions {
+    gap: 0;
+  }
+  nav .actions button {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 395px) {
+  nav .chartsLink {
+    font-size: 0;
+    gap: 0;
+  }
+}

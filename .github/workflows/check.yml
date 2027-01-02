@@ -25,7 +25,7 @@ jobs:
         with:
           name: GymTracker-offline
           path: GymTracker.html
-      - name: Build device-only Telegram preview
+      - name: Build Telegram Mini App
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: npm run build:pages
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

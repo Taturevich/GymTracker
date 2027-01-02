@@ -22,57 +22,45 @@ registerHooks({
 });
 const { default: log } = await import("../tgcloud/endpoints/log.js");
 const call = (input, id = 1) => log(input, { initData: { user: { id } } });
-const entry = {
-  action: "save",
-  revision: 0,
-  id: crypto.randomUUID(),
-  date: "2026-03-15",
-  exercise: "Squat",
-  sets: [{ kg: 90, reps: 5 }],
-};
-test("rejects invalid input and missing identity", async () => {
-  for (const bad of [
-    { date: "2026-02-31" },
-    { sets: [] },
-    { sets: [{ kg: -2, reps: 1 }] },
-    { sets: [{ kg: 1, reps: 1.5 }] },
-    { exercise: " " },
-  ])
-    await assert.rejects(call({ ...entry, ...bad }));
-  await assert.rejects(log(entry, {}));
-});
-test("isolates users, edits and deletes with revision checks", async () => {
-  await call(entry);
-  await assert.rejects(call(entry));
-  assert.deepEqual(await call({ action: "list", owner: 1 }, 2), []);
-  await assert.rejects(call({ ...entry, action: "delete", revision: 1 }, 2));
-  await call({ ...entry, revision: 1, exercise: "Press" });
-  assert.equal((await call({ action: "list" }))[0].exercise, "Press");
-  await assert.rejects(call({ ...entry, revision: 1 }));
-  await call({ ...entry, action: "delete", revision: 2 });
-  assert.deepEqual(await call({ action: "list" }), []);
-});
-test("pages without dropping entries", async () => {
-  for (let i = 0; i < 51; i++)
-    await call({ ...entry, id: crypto.randomUUID() }, 3);
-  const page = await call({ action: "list" }, 3);
-  assert.equal(page.length, 50);
-  assert.equal(
-    (await call({ action: "list", after: page.at(-1).id }, 3)).length,
+const key = "gt1_" + "a".repeat(32) + "_";
+const value = JSON.stringify({
+  "e:abc": [
     1,
-  );
-});
-test("set units round-trip through SQLite and invalid units are rejected", async () => {
-  const mixed = {
-    ...entry,
-    sets: [
-      { kg: 50, reps: 8, unit: "kg" },
-      { kg: 135 * 0.45359237, reps: 5, unit: "lb" },
+    0,
+    [
+      "2026-03-15",
+      "Squat",
+      [
+        [90, 5],
+        [65, 3, "lb"],
+      ],
     ],
-  };
-  await call(mixed, 9);
-  assert.deepEqual((await call({ action: "list" }, 9))[0].sets, mixed.sets);
-  await assert.rejects(
-    call({ ...entry, sets: [{ kg: 50, reps: 1, unit: "oz" }] }, 10),
-  );
+  ],
+});
+const page = { action: "put", key: key + 0, value };
+test("invalid pages and missing identity", async () => {
+  for (const invalid of [
+    { key: "../" },
+    { value: "x".repeat(4097) },
+    { value: "{}" },
+    { value: '{"x":true}' },
+    { action: "delete" },
+  ])
+    await assert.rejects(call({ ...page, ...invalid }));
+  await assert.rejects(log(page, {}));
+});
+test("user isolation, paginated reads and idempotent writes", async () => {
+  for (let i = 0; i < 9; i++) await call({ ...page, key: key + i });
+  await call(page);
+  const first = await call({ action: "list" });
+  assert.equal(first.length, 8);
+  assert.deepEqual(first[0], [key + 0, value]);
+  assert.deepEqual(await call({ action: "list", after: first.at(-1)[0] }), [
+    [key + 8, value],
+  ]);
+  assert.deepEqual(await call({ action: "list", owner: 1 }, 2), []);
+  const removed = JSON.stringify({ "e:abc": [2, 1, null] });
+  await call({ ...page, value: removed }, 2);
+  assert.equal((await call({ action: "list" }, 2))[0][1], removed);
+  assert.equal((await call({ action: "list" }))[0][1], value);
 });

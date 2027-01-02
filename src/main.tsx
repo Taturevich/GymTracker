@@ -23,15 +23,7 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "./style.css";
-import {
-  read,
-  change,
-  tg,
-  type Unit,
-  profileKey,
-  common,
-  type Entry,
-} from "./data";
+import { tg, type Unit, common, type Entry } from "./data";
 import { Chart, Spark, fmt, dateLabel } from "./Chart";
 import { day, metrics } from "./stats";
 const errorText = (e: unknown) =>
@@ -65,12 +57,21 @@ function matches(name: string, query: string) {
     .split(/\s+/)
     .every((word) => key.includes(normalize(word)) || alias === word);
 }
-import { ProfileSettings, loadProfile, displayMass, toKg } from "./Profile";
+import { ProfileSettings, displayMass, toKg } from "./Profile";
+import { Sync } from "./Sync";
+import { empty } from "./records";
+import {
+  start as connect,
+  change,
+  configureProfile,
+  type Status,
+} from "./storage";
 function App() {
+  const [state, report] = useState<Status>("Device only");
   const [entries, setEntries] = useState<Entry[]>([]),
     [loaded, setLoaded] = useState(false),
     [error, setError] = useState("");
-  const [profile, setProfile] = useState(loadProfile);
+  const [profile, setProfile] = useState(empty);
   const [settings, configure] = useState(false),
     [choice, choose] = useState(""),
     [search, filter] = useState("");
@@ -86,19 +87,22 @@ function App() {
   const [excluded, exclude] = useState<string[]>([]);
   const scroll = useRef(0);
   const finder = useRef<HTMLInputElement>(null);
-  const [unit, setUnit] = useState<Unit>(
-    localStorage.getItem("gym.unit") === "lb" ? "lb" : "kg",
-  );
+  const [unit, setUnit] = useState<Unit>("kg");
   const factor = displayMass(1, unit);
   useEffect(() => {
     tg?.ready();
     tg?.expand();
-    read()
-      .then((v) => {
-        setEntries(v);
-        setLoaded(true);
-      })
-      .catch((e) => setError(errorText(e)));
+    try {
+      const stop = connect((v) => {
+        setEntries(v.entries);
+        setProfile(v.profile);
+        setUnit(v.unit);
+      }, report);
+      setLoaded(true);
+      return stop;
+    } catch (e) {
+      setError(errorText(e));
+    }
   }, []);
   const list = [...entries].sort(byDate);
   const names = [...new Set(list.map((e) => e.exercise))];
@@ -141,7 +145,10 @@ function App() {
     )
       return;
     const back = tg.BackButton;
-    const dismiss = () => (settings ? configure(false) : home());
+    const dismiss = () => {
+      if (!document.querySelector("dialog.backups"))
+        settings ? configure(false) : home();
+    };
     back?.show();
     back?.onClick(dismiss);
     return () => {
@@ -164,8 +171,7 @@ function App() {
     edit(undefined);
   }
   async function save(entry: Entry, remove = false) {
-    const next = await change(entries, entry, remove);
-    setEntries(next);
+    change(entry, remove);
     open(entry.exercise);
     close();
   }
@@ -210,6 +216,12 @@ function App() {
               >
                 <Plus /> Log
               </Tip>
+            )}
+            {loaded && (
+              <Sync
+                state={state}
+                backVisible={!!(selected || overview || search)}
+              />
             )}
             <Tip
               tip="Settings"
@@ -412,11 +424,8 @@ function App() {
             profile={profile}
             unit={unit}
             close={() => configure(false)}
-            save={(value, u) => {
-              localStorage.setItem(profileKey, JSON.stringify(value));
-              localStorage.setItem("gym.unit", u);
-              setProfile(value);
-              setUnit(u);
+            save={(value, u, previous, oldUnit) => {
+              configureProfile(value, u, previous, oldUnit);
               configure(false);
             }}
           />

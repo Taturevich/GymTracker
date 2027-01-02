@@ -2,7 +2,7 @@ import { Strength } from "./Strength";
 import { Tip, Help } from "./Tip";
 import { useEffect, useRef, useState } from "react";
 import { X, Check, Trash2 } from "lucide-react";
-import { profileKey, type Unit } from "./data";
+import { type Unit } from "./data";
 import { fmt, dateLabel, Spark } from "./Chart";
 import { day } from "./stats";
 const pound = 0.45359237;
@@ -11,29 +11,16 @@ export const toKg = (value: number, unit: Unit) =>
 export const displayMass = (kg: number, unit: Unit) =>
   unit === "lb" ? kg / pound : kg;
 
-type Profile = {
-  height: number;
-  kg: number;
-  age: number;
-  sex: string;
-  history: Record<string, number>;
-};
-const empty: Profile = { height: 0, kg: 0, age: 0, sex: "", history: {} };
-export function loadProfile(): Profile {
-  try {
-    return JSON.parse(localStorage.getItem(profileKey) ?? "null") ?? empty;
-  } catch {
-    return empty;
-  }
-}
+import type { Profile } from "./records";
 type Props = {
   profile: Profile;
   unit: Unit;
   close: () => void;
-  save: (p: Profile, u: Unit) => void;
+  save: (p: Profile, u: Unit, previous: Profile, oldUnit: Unit) => void;
 };
 export function ProfileSettings({ profile, unit, close, save }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const initial = useRef({ profile, unit }).current;
   const [p, update] = useState(profile),
     [u, units] = useState(unit),
     [error, fail] = useState("");
@@ -61,20 +48,21 @@ export function ProfileSettings({ profile, unit, close, save }: Props) {
         onSubmit={(e) => {
           e.preventDefault();
           const history = { ...p.history };
-          if (p.kg > 0 && p.kg !== profile.kg) history[day()] = p.kg;
+          if (p.kg > 0 && p.kg !== initial.profile.kg) history[day()] = p.kg;
           try {
-            save({ ...p, history }, u);
-          } catch {
-            fail("Device storage unavailable.");
+            save({ ...p, history }, u, initial.profile, initial.unit);
+          } catch (err) {
+            fail(
+              err instanceof Error && !(err instanceof DOMException)
+                ? err.message
+                : "Device storage unavailable.",
+            );
           }
         }}
       >
         <div className="heading">
           <h2>Settings</h2>
-          <Help
-            label="Storage"
-            tip="Saved on this device. One weight per day."
-          />
+          <Help label="Storage" tip="One weight per day. Saved on device." />
           <Tip
             tip="Close"
             aria-label="Close settings"

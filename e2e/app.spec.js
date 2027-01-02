@@ -115,7 +115,7 @@ for (const width of [320, 1280])
     await button(page, "Log sets").click();
     await expect(page.getByLabel("weight 1")).toHaveValue("53");
   });
-test("hosted build requests verified Serverless storage without local fallback", async ({
+test("hosted build requests verified Serverless storage with a scoped cache", async ({
   page,
 }) => {
   await page.route("https://app123.tgcloud.ai/**", async (route) => {
@@ -125,15 +125,18 @@ test("hosted build requests verified Serverless storage without local fallback",
   await page.route("https://telegram.org/js/**", (route) =>
     route.fulfill({
       contentType: "text/javascript",
-      body: `window.calls=[];window.Telegram={WebApp:{ready(){},expand(){},initData:'test',Serverless:{call(name,data,done){window.calls.push([name,data.action]);done(null,data.action==='list'?[]:{revision:1})}}}}`,
+      body: `window.calls=[];window.Telegram={WebApp:{ready(){},expand(){},initData:'test',initDataUnsafe:{user:{id:123}},Serverless:{call(name,data,done){window.calls.push([name,data.action]);done(null,data.action==='list'?[]:true)}}}}`,
     }),
   );
   await page.goto("https://app123.tgcloud.ai/");
   await log(page);
-  expect(await page.evaluate(() => window.calls)).toEqual([
-    ["log", "list"],
-    ["log", "save"],
-  ]);
+  await expect
+    .poll(() => page.evaluate(() => window.calls))
+    .toEqual([
+      ["log", "list"],
+      ["log", "list"],
+      ["log", "put"],
+    ]);
   expect(await page.evaluate(() => localStorage.getItem("gym.log"))).toBeNull();
 });
 test("Telegram device preview handles Back, local persistence and fast search", async ({
