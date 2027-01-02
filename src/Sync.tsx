@@ -70,7 +70,7 @@ export function Sync({
     <>
       <Tip
         aria-label={"Sync and backup · " + state}
-        tip={state}
+        tip={"Telegram sync · " + state}
         className={
           "sync " +
           (state === "Synced"
@@ -95,7 +95,8 @@ export function Sync({
           <CloudOff />
         ) : (
           <Smartphone />
-        )}
+        )}{" "}
+        Sync
       </Tip>
       {open && (
         <dialog
@@ -114,19 +115,30 @@ export function Sync({
               <X />
             </Tip>
           </div>
-          <div className="heading">
-            <span role="status">{state}</span>
-            {enabled && (
+          <section className="telegramSync">
+            <div className="heading">
+              <strong>Telegram sync</strong>
+              <span role="status">{state}</span>
+            </div>
+            {enabled ? (
               <Tip
                 aria-label="Sync now"
                 tip="Sync now"
                 disabled={state === "Syncing"}
                 onClick={() => void sync()}
               >
-                <RefreshCw />
+                <RefreshCw /> Sync now
               </Tip>
+            ) : (
+              <small>
+                {!tg?.initData
+                  ? "Open the Mini App in Telegram"
+                  : !tg.initDataUnsafe?.user?.id
+                    ? "Reopen from the bot menu"
+                    : "Update Telegram for cloud storage"}
+              </small>
             )}
-          </div>
+          </section>
           <button onClick={download}>
             <Download />
             Export JSON

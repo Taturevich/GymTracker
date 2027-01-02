@@ -106,6 +106,8 @@ test("two devices, offline edits, deletion, JSON replay and hosted handoff", asy
   ]);
   expect(original["w:2025-01-03"][2]).toBe(70);
   await status(a).click();
+  await expect(a.getByText("Telegram sync", { exact: true })).toBeVisible();
+  await expect(a.getByText("Sync now", { exact: true })).toBeVisible();
   const download = a.waitForEvent("download");
   await press(a, "Export JSON");
   const path = await (await download).path();
@@ -184,6 +186,7 @@ test("fresh browser restores full backup twice and rejects corrupt data", async 
 }) => {
   await page.goto("/");
   await status(page, "Device only").click();
+  await expect(page.getByText("Open the Mini App in Telegram")).toBeVisible();
   const file = page.locator("input[type=file]");
   await expect(file).toBeHidden();
   const send = (json) =>

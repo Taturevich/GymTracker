@@ -92,7 +92,7 @@ The CLI scaffold supplied AGENTS.md and [the SDK reference](docs/tgcloud-sdk.md)
 
 Open the updated Mini App in the same bot on each existing device while connected. Wait for the checked cloud before clearing device storage or changing the launch URL. Existing account-specific logs are read in place and the original keys are retained. The local user ID namespaces the cache only. A plain browser or offline file has a separate log. Use the header storage icon to export that log, then import it in Telegram.
 
-The phone icon means device only. A spinner means syncing. An orange cloud means changes may still be local. Tap for status, retry or a JSON backup. Exports contain personal data and complete set history. Keep them private. Import merges by ID and revision. It cannot undo a newer deletion. Two separately logged workouts with identical sets remain separate.
+Tap **Sync** for the Telegram sync status. The phone icon means device only. A spinner means syncing. An orange cloud means changes may still be local. Tap for status, retry or a JSON backup. Exports contain personal data and complete set history. Keep them private. Import merges by ID and revision. It cannot undo a newer deletion. Two separately logged workouts with identical sets remain separate.
 
 ### Storage contract
 
