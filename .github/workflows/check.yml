@@ -17,7 +17,6 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: npx --no-install tgcloud status
       - run: npx --no-install playwright install --with-deps chromium --only-shell
       - run: npm run e2e
       - run: node offline.js
@@ -25,7 +24,7 @@ jobs:
         with:
           name: GymTracker-offline
           path: GymTracker.html
-      - name: Build Telegram Mini App
+      - name: Build device-only Telegram preview
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: npm run build:pages
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
@@ -46,40 +45,3 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
-  telegram:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: verify
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    concurrency: gymtracker-production
-    steps:
-      - id: access
-        name: Check for Serverless access
-        env:
-          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
-        run: |
-          if [ -n "$TGCLOUD_TOKEN" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "No TGCLOUD_TOKEN yet. Deployment skipped." >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.access.outputs.ready == 'true'
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.access.outputs.ready == 'true'
-        with:
-          node-version: 24
-          cache: npm
-      - if: steps.access.outputs.ready == 'true'
-        run: npm ci && npm run build
-      - name: Deploy and apply safe migrations
-        if: steps.access.outputs.ready == 'true'
-        env:
-          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
-        run: |
-          npx --no-install tgcloud fetch
-          npx --no-install tgcloud push
-          npx --no-install tgcloud migrate --safe
-          npx --no-install tgcloud webhook

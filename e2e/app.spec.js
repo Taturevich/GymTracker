@@ -115,7 +115,7 @@ for (const width of [320, 1280])
     await button(page, "Log sets").click();
     await expect(page.getByLabel("weight 1")).toHaveValue("53");
   });
-test("hosted build requests verified Serverless storage with a scoped cache", async ({
+test("hosted build requests verified Serverless storage without local fallback", async ({
   page,
 }) => {
   await page.route("https://app123.tgcloud.ai/**", async (route) => {
@@ -125,18 +125,15 @@ test("hosted build requests verified Serverless storage with a scoped cache", as
   await page.route("https://telegram.org/js/**", (route) =>
     route.fulfill({
       contentType: "text/javascript",
-      body: `window.calls=[];window.Telegram={WebApp:{ready(){},expand(){},initData:'test',initDataUnsafe:{user:{id:123}},Serverless:{call(name,data,done){window.calls.push([name,data.action]);done(null,data.action==='list'?[]:true)}}}}`,
+      body: `window.calls=[];window.Telegram={WebApp:{ready(){},expand(){},initData:'test',Serverless:{call(name,data,done){window.calls.push([name,data.action]);done(null,data.action==='list'?[]:{revision:1})}}}}`,
     }),
   );
   await page.goto("https://app123.tgcloud.ai/");
   await log(page);
-  await expect
-    .poll(() => page.evaluate(() => window.calls))
-    .toEqual([
-      ["log", "list"],
-      ["log", "list"],
-      ["log", "put"],
-    ]);
+  expect(await page.evaluate(() => window.calls)).toEqual([
+    ["log", "list"],
+    ["log", "save"],
+  ]);
   expect(await page.evaluate(() => localStorage.getItem("gym.log"))).toBeNull();
 });
 test("Telegram device preview handles Back, local persistence and fast search", async ({
@@ -178,4 +175,72 @@ test("Telegram device preview handles Back, local persistence and fast search", 
   await page.getByPlaceholder("Exercise name").fill("pullup");
   await button(page, "Pull-up").click();
   await expect(page.getByPlaceholder("Exercise name")).toHaveValue("Pull-up");
+});
+
+test("previous local history survives rollback without remote calls or duplicate sessions", async ({
+  page,
+}) => {
+  await page.route("https://taturevich.github.io/**", async (route) =>
+    route.fulfill({
+      response: await page.request.get(new URL(route.request().url()).pathname),
+    }),
+  );
+  await page.route("https://telegram.org/js/**", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: 'window.Telegram={WebApp:{ready(){},expand(){},initData:"signed",initDataUnsafe:{user:{id:42}},get CloudStorage(){throw Error("unexpected cloud access")}}}',
+    }),
+  );
+  await page.goto("https://taturevich.github.io/");
+  await page.getByRole("searchbox").waitFor();
+  await page.evaluate(() => {
+    localStorage.setItem(
+      "gymtracker.preview.42",
+      JSON.stringify([{ id: "removed", exercise: "Deadlift" }]),
+    );
+    localStorage.setItem(
+      "gymtracker.v1.42",
+      JSON.stringify({
+        version: 1,
+        records: {
+          "e:kept": [
+            2,
+            1,
+            [
+              "2025-01-03",
+              "Bench Press",
+              [
+                [75, 5],
+                [60, 8, "lb"],
+              ],
+            ],
+          ],
+          "e:removed": [2, 1, null],
+          unit: [1, 1, "lb"],
+          kg: [1, 1, 70],
+          "w:2025-01-03": [1, 1, 70],
+        },
+      }),
+    );
+  });
+  await page.reload();
+  await expect(page.getByRole("button", { name: /sync|backup/i })).toHaveCount(
+    0,
+  );
+  await page.locator(".exercise").first().click();
+  await expect(page.locator(".history")).toHaveCount(1);
+  await expect(page.locator(".history")).toContainText("75 kg");
+  await expect(page.locator(".history")).toContainText("lb");
+  await button(page, "Settings").click();
+  await expect(page.getByLabel("Default unit")).toHaveValue("lb");
+  await expect(page.getByText("Weight history")).toBeVisible();
+  await button(page, "Close settings").click();
+  await page.locator(".history").click();
+  await button(page, "Delete entry").click();
+  await button(page, "Delete entry").click();
+  await page.reload();
+  await page.getByRole("searchbox").waitFor();
+  expect(
+    await page.evaluate(() => localStorage.getItem("gymtracker.preview.42")),
+  ).toBe("[]");
 });

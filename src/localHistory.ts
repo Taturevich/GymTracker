@@ -1,12 +1,12 @@
 import type { Entry, Unit } from "./data";
-export type Profile = {
+type Profile = {
   height: number;
   kg: number;
   age: number;
   sex: string;
   history: Record<string, number>;
 };
-export const empty: Profile = {
+const empty: Profile = {
   height: 0,
   kg: 0,
   age: 0,
@@ -15,8 +15,8 @@ export const empty: Profile = {
 };
 type Workout = [string, string, [number, number, Unit?][]];
 type Value = Workout | string | number | null;
-type Row = [number, number, Value]; // revision, edit time, value (null means deleted)
-export type Records = Record<string, Row>;
+type Row = [number, number, Value];
+type Records = Record<string, Row>;
 const fields = ["height", "kg", "age", "sex"] as const;
 const validDate = (d: string) =>
   typeof d === "string" &&
@@ -61,7 +61,7 @@ function valid(key: string, v: Value) {
       (key === "age" && Number.isInteger(v) && v <= 125))
   );
 }
-export function check(data: Records) {
+function check(data: Records) {
   if (!data || typeof data !== "object" || Array.isArray(data))
     throw SyntaxError();
   for (const [k, row] of Object.entries(data)) {
@@ -79,21 +79,7 @@ export function check(data: Records) {
   }
   return data;
 }
-// Concurrent revisions converge regardless of device order. A delete wins ties.
-export function wins(a: Row, b?: Row) {
-  if (!b) return true;
-  if (a[0] !== b[0]) return a[0] > b[0];
-  if ((a[2] === null) !== (b[2] === null)) return a[2] === null;
-  return a[1] !== b[1]
-    ? a[1] > b[1]
-    : JSON.stringify(a[2]) > JSON.stringify(b[2]);
-}
-export function merge(target: Records, incoming: Records) {
-  for (const [k, v] of Object.entries(incoming))
-    if (wins(v, target[k])) target[k] = v;
-  return target;
-}
-export function snapshot(rows: Records) {
+function snapshot(rows: Records) {
   const profile = { ...empty, history: {} as Profile["history"] };
   const entries: Entry[] = [];
   for (const [key, [revision, , v]] of Object.entries(rows)) {
@@ -118,33 +104,24 @@ export function snapshot(rows: Records) {
     if (rows[k]) Object.assign(profile, { [k]: rows[k][2] });
   return { profile, entries, unit: (rows.unit?.[2] ?? "kg") as Unit };
 }
-export function workout(entry: Entry): Workout {
-  return [
-    entry.date,
-    entry.exercise,
-    entry.sets.map((s) =>
-      s.unit === "lb" ? [s.kg, s.reps, "lb"] : [s.kg, s.reps],
-    ),
-  ];
-}
-export function settings(p: Profile, unit: Unit) {
-  const values: Record<string, Value> = { unit };
-  for (const k of fields) values[k] = p[k];
-  for (const [date, value] of Object.entries(p.history))
-    values["w:" + date] = value;
-  return values;
-}
-export function legacy(entries: Entry[], profile?: Profile, unit?: Unit) {
-  const rows: Records = {};
-  for (const e of entries)
-    merge(rows, {
-      ["e:" + e.id]: [Math.max(1, e.revision ?? 1), 0, workout(e)],
-    });
-  if (profile)
-    for (const [k, v] of Object.entries(
-      settings({ ...empty, ...profile }, unit ?? "kg"),
-    ))
-      if (k !== "unit" && v) rows[k] = [1, 0, v];
-  if (unit) rows.unit = [1, 0, unit];
-  return check(rows);
+
+// The previous release used one account-scoped local snapshot. Leave the
+// source intact and convert it only once, before reading the standalone log.
+export function recoverLocalHistory(
+  user: string,
+  logKey: string,
+  profileKey: string,
+) {
+  const source = "gymtracker.v1." + user;
+  const done = source + ".restored";
+  if (localStorage.getItem(done)) return;
+  const raw = localStorage.getItem(source);
+  if (!raw) return;
+  const data = JSON.parse(raw);
+  if (data?.version !== 1) throw SyntaxError();
+  const { entries, profile, unit } = snapshot(check(data.records));
+  localStorage.setItem(logKey, JSON.stringify(entries));
+  localStorage.setItem(profileKey, JSON.stringify(profile));
+  localStorage.setItem("gym.unit", unit);
+  localStorage.setItem(done, "1");
 }
