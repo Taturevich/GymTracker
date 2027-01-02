@@ -185,6 +185,7 @@ test("fresh browser restores full backup twice and rejects corrupt data", async 
   await page.goto("/");
   await status(page, "Device only").click();
   const file = page.locator("input[type=file]");
+  await expect(file).toBeHidden();
   const send = (json) =>
     file.setInputFiles({
       name: "log.json",
